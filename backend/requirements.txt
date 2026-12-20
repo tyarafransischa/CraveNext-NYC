@@ -1,0 +1,8 @@
+fastapi>=0.115.0
+uvicorn[standard]>=0.32.0
+pydantic>=2.9.0
+
+# Optional: uncomment below to enable live Qwen2.5-0.5B + LoRA inference on CPU/GPU
+# torch>=2.4.0
+# transformers>=4.46.0
+# peft>=0.13.0

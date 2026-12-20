@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CraveNext NYC.</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M32 4C18.7 4 8 14.7 8 28c0 16.5 24 32 24 32s24-15.5 24-32C56 14.7 45.3 4 32 4z' fill='%23D94E28'/%3E%3Ccircle cx='32' cy='27' r='14' fill='%23FAF7F2'/%3E%3Cpath d='M28 19v7c0 1.8 1.2 3.2 2.8 3.6V37h2.4v-7.4C34.8 29.2 36 27.8 36 26v-7h-2v6h-1.2v-6h-1.6v6H30v-6h-2z' fill='%234D6B53'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600;6..72,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            serif: ['Newsreader', 'Georgia', 'serif'],
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            cream: '#FAF7F2',
+            paper: '#FFFDF9',
+            espresso: '#1C1917',
+            muted: '#6E655E',
+            sand: '#E6DFD5',
+            chip: '#EFEAE1',
+            terracotta: '#D94E28',
+            sage: '#4D6B53',
+          },
+        },
+      },
+    }
+  </script>
+  <style>
+    html { overflow-y: scroll; scrollbar-gutter: stable; }
+    body { background-color: #FAF7F2; color: #1C1917; font-family: 'Inter', sans-serif; }
+    .leaflet-container { font-family: 'Inter', sans-serif; background: #EFECE5; }
+    .leaflet-tile-pane { filter: sepia(18%) saturate(75%) brightness(103%) contrast(96%); }
+    @keyframes userPulse {
+      0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(77, 107, 83, 0.55); }
+      70% { transform: scale(1); box-shadow: 0 0 0 11px rgba(77, 107, 83, 0); }
+      100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(77, 107, 83, 0); }
+    }
+    .user-pin-dot { animation: userPulse 2s infinite; }
+
+    @keyframes pinFloat {
+      0%, 100% { transform: translateY(0) scale(1); }
+      50% { transform: translateY(-9px) scale(1.04); }
+    }
+    @keyframes shadowPulse {
+      0%, 100% { transform: scaleX(1); opacity: 0.25; }
+      50% { transform: scaleX(0.68); opacity: 0.12; }
+    }
+    @keyframes barSlide {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(220%); }
+    }
+    .logo-pin-bounce { animation: pinFloat 1.15s ease-in-out infinite; }
+    .logo-pin-shadow { animation: shadowPulse 1.15s ease-in-out infinite; }
+    .loading-bar-fill { animation: barSlide 1.3s ease-in-out infinite; }
+    .fade-out { opacity: 0 !important; pointer-events: none !important; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased">
+
+  <div id="splash-loader" class="fixed inset-0 z-[100] bg-cream flex flex-col items-center justify-center gap-4 transition-opacity duration-500">
+    <div class="flex flex-col items-center">
+      <svg class="w-16 h-16 logo-pin-bounce" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M32 4C18.7 4 8 14.7 8 28C8 44.5 32 60 32 60C32 60 56 44.5 56 28C56 14.7 45.3 4 32 4Z" fill="#D94E28"/>
+        <circle cx="32" cy="27" r="14.5" fill="#FAF7F2"/>
+        <path d="M27.5 18.5V25.5C27.5 27.4 28.8 29 30.6 29.4V37.5H33.4V29.4C35.2 29 36.5 27.4 36.5 25.5V18.5H34.5V24.5H33V18.5H31V24.5H29.5V18.5H27.5Z" fill="#4D6B53"/>
+        <path d="M37 22C41 21 43 24.5 41 28C39.5 29 37 27.5 37 22Z" fill="#4D6B53" opacity="0.85"/>
+      </svg>
+      <div class="w-10 h-1.5 rounded-full bg-espresso/25 logo-pin-shadow mt-1"></div>
+    </div>
+    <div class="text-center space-y-1">
+      <div class="font-serif text-2xl font-semibold tracking-tight text-espresso">
+        CraveNext <span class="text-terracotta">NYC.</span>
+      </div>
+      <div id="splash-text" class="text-xs text-muted">Curating your NYC spots...</div>
+    </div>
+    <div class="w-36 h-1 rounded-full bg-sand overflow-hidden">
+      <div class="w-16 h-full rounded-full bg-sage loading-bar-fill"></div>
+    </div>
+  </div>
+
+  <div id="action-loader" class="hidden fixed inset-0 z-[90] bg-cream/75 backdrop-blur-[2px] flex flex-col items-center justify-center gap-3">
+    <div class="flex flex-col items-center">
+      <svg class="w-12 h-12 logo-pin-bounce" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M32 4C18.7 4 8 14.7 8 28C8 44.5 32 60 32 60C32 60 56 44.5 56 28C56 14.7 45.3 4 32 4Z" fill="#D94E28"/>
+        <circle cx="32" cy="27" r="14.5" fill="#FAF7F2"/>
+        <path d="M27.5 18.5V25.5C27.5 27.4 28.8 29 30.6 29.4V37.5H33.4V29.4C35.2 29 36.5 27.4 36.5 25.5V18.5H34.5V24.5H33V18.5H31V24.5H29.5V18.5H27.5Z" fill="#4D6B53"/>
+        <path d="M37 22C41 21 43 24.5 41 28C39.5 29 37 27.5 37 22Z" fill="#4D6B53" opacity="0.85"/>
+      </svg>
+      <div class="w-8 h-1 rounded-full bg-espresso/20 logo-pin-shadow mt-0.5"></div>
+    </div>
+    <div id="action-loader-text" class="text-xs font-medium text-espresso">Finding the best spots...</div>
+  </div>
+
+  <header class="sticky top-0 z-30 bg-cream/95 backdrop-blur-sm border-b border-sand">
+    <div class="max-w-6xl mx-auto px-5 sm:px-8 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-8 min-w-0">
+        <button onclick="switchTab('for-you')" class="flex items-center gap-2.5 text-left shrink-0 group">
+          <svg class="w-8 h-8 shrink-0" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M32 4C18.7 4 8 14.7 8 28C8 44.5 32 60 32 60C32 60 56 44.5 56 28C56 14.7 45.3 4 32 4Z" fill="#D94E28"/>
+            <circle cx="32" cy="27" r="14.5" fill="#FAF7F2"/>
+            <path d="M27.5 18.5V25.5C27.5 27.4 28.8 29 30.6 29.4V37.5H33.4V29.4C35.2 29 36.5 27.4 36.5 25.5V18.5H34.5V24.5H33V18.5H31V24.5H29.5V18.5H27.5Z" fill="#4D6B53"/>
+            <path d="M37 22C41 21 43 24.5 41 28C39.5 29 37 27.5 37 22Z" fill="#4D6B53" opacity="0.85"/>
+          </svg>
+          <span class="font-serif text-xl sm:text-2xl font-semibold tracking-tight text-espresso">
+            CraveNext <span class="text-terracotta">NYC.</span>
+          </span>
+        </button>
+
+        <nav class="hidden md:flex items-center gap-6 text-[13px]">
+          <button onclick="switchTab('for-you')" id="nav-for-you" class="nav-tab text-espresso font-semibold border-b-2 border-sage pb-0.5">For You</button>
+          <button onclick="switchTab('explore')" id="nav-explore" class="nav-tab text-muted hover:text-espresso pb-0.5">Explore</button>
+          <button onclick="switchTab('saved')" id="nav-saved" class="nav-tab text-muted hover:text-espresso pb-0.5">Saved (<span id="nav-saved-count">0</span>)</button>
+          <button onclick="switchTab('activity')" id="nav-activity" class="nav-tab text-muted hover:text-espresso pb-0.5">Activity</button>
+        </nav>
+      </div>
+
+      <div class="flex items-center gap-2 text-xs">
+        <button onclick="useMyGps()" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full border border-sand bg-paper hover:border-sage text-espresso font-medium transition-colors" title="Use My GPS">
+          <svg class="w-3.5 h-3.5 text-sage" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 2a7 7 0 0 1 7 7c0 5-7 13-7 13S5 14 5 9a7 7 0 0 1 7-7zm0 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/></svg>
+          <span class="hidden sm:inline">Use My GPS</span>
+        </button>
+        <div id="auth-area"></div>
+      </div>
+    </div>
+
+    <div class="md:hidden border-t border-sand px-5 py-2 flex items-center gap-5 overflow-x-auto whitespace-nowrap text-xs">
+      <button onclick="switchTab('for-you')" id="mnav-for-you" class="mnav-tab text-espresso font-semibold">For You</button>
+      <button onclick="switchTab('explore')" id="mnav-explore" class="mnav-tab text-muted">Explore</button>
+      <button onclick="switchTab('saved')" id="mnav-saved" class="mnav-tab text-muted">Saved (<span id="mnav-saved-count">0</span>)</button>
+      <button onclick="switchTab('activity')" id="mnav-activity" class="mnav-tab text-muted">Activity</button>
+    </div>
+  </header>
+
+  <div id="toast" class="hidden max-w-6xl w-full mx-auto px-5 sm:px-8 pt-4">
+    <div class="text-xs px-4 py-2.5 rounded-lg border border-sage/30 bg-sage/10 text-sage flex items-center justify-between gap-3">
+      <span id="toast-msg"></span>
+      <button onclick="document.getElementById('toast').classList.add('hidden')" class="font-semibold hover:opacity-75">Dismiss</button>
+    </div>
+  </div>
+
+  <main class="flex-1 max-w-6xl w-full mx-auto px-5 sm:px-8 py-7">
+
+    <section id="tab-for-you">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
+
+        <div class="lg:col-span-6 space-y-5">
+          <div class="space-y-1.5">
+            <h1 id="hero-greeting" class="font-serif text-3xl sm:text-[34px] leading-tight font-semibold tracking-tight text-espresso">
+              Good afternoon, Guest
+            </h1>
+            <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
+              <span id="area-sub">Curated walking picks based on your preferences</span>
+              <span id="time-badge" class="text-sage font-medium"></span>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2 overflow-x-auto whitespace-nowrap pb-1 text-xs font-medium">
+            <button onclick="setMood('all')" id="mood-all" class="mood-btn px-3.5 py-1.5 rounded-md bg-sage text-cream">For You</button>
+            <button onclick="setMood('cafe')" id="mood-cafe" class="mood-btn px-3.5 py-1.5 rounded-md border border-sand bg-paper text-espresso/80 hover:border-sage/50">Coffee &amp; Bakery</button>
+            <button onclick="setMood('heavy')" id="mood-heavy" class="mood-btn px-3.5 py-1.5 rounded-md border border-sand bg-paper text-espresso/80 hover:border-sage/50">Full Meal</button>
+            <button onclick="setMood('nearby')" id="mood-nearby" class="mood-btn px-3.5 py-1.5 rounded-md border border-sand bg-paper text-espresso/80 hover:border-sage/50">Nearest</button>
+          </div>
+
+          <div id="for-you-list" class="divide-y divide-sand border-t border-sand"></div>
+        </div>
+
+        <div class="lg:col-span-6 lg:sticky lg:top-24 space-y-2">
+          <div class="relative rounded-xl border border-sand overflow-hidden">
+            <div id="nyc-map" class="w-full h-[380px] lg:h-[580px] z-0"></div>
+            <button onclick="centerOnUser()" title="Center on your location"
+              class="absolute bottom-24 right-2.5 z-[400] px-2.5 py-1.5 rounded-md bg-paper/95 border border-sand text-[11px] font-medium text-espresso shadow-sm hover:border-sage">
+              Center on Me
+            </button>
+          </div>
+          <div class="flex items-center justify-between text-[11px] text-muted px-0.5">
+            <div class="flex items-center gap-3">
+              <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-sage inline-block"></span> You are here</span>
+              <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-terracotta inline-block"></span> Top-5 Picks</span>
+            </div>
+            <span id="user-coords" class="font-mono">Tap map to move pin</span>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <section id="tab-explore" class="hidden space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-4 border-b border-sand">
+        <div>
+          <h1 class="font-serif text-3xl font-semibold">Explore NYC Dining</h1>
+          <p class="text-xs text-muted mt-1">Browse curated restaurants, coffee roasters, and neighborhood bakeries.</p>
+        </div>
+        <input id="explore-search" type="text" oninput="loadExplore()" placeholder="Search sushi, coffee, bakery..."
+          class="w-full sm:w-64 rounded-md border border-sand bg-paper px-3.5 py-2 text-xs focus:outline-none focus:border-sage" />
+      </div>
+
+      <div class="flex items-center gap-2 overflow-x-auto whitespace-nowrap text-xs font-medium">
+        <button onclick="setExploreArea('all')" id="exp-all" class="exp-btn px-3.5 py-1.5 rounded-md bg-sage text-cream">All NYC</button>
+        <button onclick="setExploreArea('midtown')" id="exp-midtown" class="exp-btn px-3.5 py-1.5 rounded-md border border-sand bg-paper text-espresso/80">Midtown</button>
+        <button onclick="setExploreArea('soho')" id="exp-soho" class="exp-btn px-3.5 py-1.5 rounded-md border border-sand bg-paper text-espresso/80">SoHo &amp; Lower</button>
+        <button onclick="setExploreArea('brooklyn')" id="exp-brooklyn" class="exp-btn px-3.5 py-1.5 rounded-md border border-sand bg-paper text-espresso/80">Brooklyn</button>
+        <button onclick="setExploreArea('upper')" id="exp-upper" class="exp-btn px-3.5 py-1.5 rounded-md border border-sand bg-paper text-espresso/80">Upper Manhattan</button>
+      </div>
+
+      <div id="explore-grid" class="grid grid-cols-1 md:grid-cols-2 gap-x-10 divide-y divide-sand"></div>
+    </section>
+
+    <section id="tab-saved" class="hidden space-y-5 w-full">
+      <div class="pb-4 border-b border-sand">
+        <h1 class="font-serif text-3xl font-semibold">Saved Places</h1>
+        <p class="text-xs text-muted mt-1">Your personal NYC dining shortlist.</p>
+      </div>
+      <div id="saved-grid" class="grid grid-cols-1 md:grid-cols-2 gap-x-10 divide-y divide-sand"></div>
+    </section>
+
+    <section id="tab-activity" class="hidden space-y-5 w-full">
+      <div class="pb-4 border-b border-sand">
+        <h1 class="font-serif text-3xl font-semibold">Recent Activity</h1>
+        <p class="text-xs text-muted mt-1">Your recent NYC stops. Checking in at a spot updates your For You picks.</p>
+      </div>
+      <div id="activity-list" class="grid grid-cols-1 md:grid-cols-2 gap-x-10 divide-y divide-sand"></div>
+    </section>
+
+  </main>
+
+  <div id="spot-modal" class="hidden fixed inset-0 z-50 bg-espresso/40 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-paper border border-sand rounded-2xl p-6 space-y-4 shadow-xl">
+      <div class="flex items-start gap-3.5">
+        <img id="sm-img" src="" alt="" class="w-16 h-16 rounded-xl object-cover shrink-0 bg-chip" />
+        <div class="min-w-0 flex-1">
+          <div class="flex items-start justify-between gap-2">
+            <h2 id="sm-name" class="font-serif text-xl font-semibold leading-snug"></h2>
+            <button onclick="closeModal('spot-modal')" class="text-xs text-muted hover:text-espresso shrink-0">Close</button>
+          </div>
+          <p id="sm-meta" class="text-xs text-muted mt-0.5"></p>
+        </div>
+      </div>
+      <div class="border-y border-sand py-3 text-xs space-y-1.5">
+        <div class="flex justify-between"><span class="text-muted">Neighborhood</span><span id="sm-area" class="font-medium"></span></div>
+        <div class="flex justify-between"><span class="text-muted">Walking time</span><span id="sm-walk" class="font-medium"></span></div>
+        <div class="flex justify-between"><span class="text-muted">Hours</span><span id="sm-hours" class="font-medium"></span></div>
+      </div>
+      <div class="grid grid-cols-2 gap-2 text-xs">
+        <a id="sm-gmaps" target="_blank" rel="noopener" class="py-2.5 px-3 rounded-lg border border-sand bg-cream hover:border-sage text-center font-medium">
+          Open in Google Maps
+        </a>
+        <button id="sm-checkin" class="py-2.5 px-3 rounded-lg bg-sage text-cream font-medium hover:opacity-90">
+          Check-in Here
+        </button>
+      </div>
+      <button id="sm-save" class="w-full py-2.5 px-3 rounded-lg bg-terracotta text-cream text-xs font-medium hover:opacity-90"></button>
+    </div>
+  </div>
+
+  <div id="login-modal" class="hidden fixed inset-0 z-50 bg-espresso/40 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-paper border border-sand rounded-2xl p-6 space-y-4 shadow-xl">
+      <div class="flex items-start justify-between">
+        <div>
+          <h2 class="font-serif text-xl font-semibold">Sign in to CraveNext</h2>
+          <p class="text-xs text-muted mt-0.5">Choose a NYC profile, enter a User ID, or create an account.</p>
+        </div>
+        <button onclick="closeModal('login-modal')" class="text-xs text-muted hover:text-espresso">Close</button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-1 p-1 rounded-lg bg-cream border border-sand text-xs font-medium">
+        <button onclick="setAuthTab('login')" id="atab-login" class="py-1.5 rounded-md bg-sage text-cream">Sign In</button>
+        <button onclick="setAuthTab('register')" id="atab-register" class="py-1.5 rounded-md text-muted">New Account</button>
+      </div>
+
+      <div id="auth-error" class="hidden text-xs px-3 py-2 rounded-lg bg-terracotta/10 border border-terracotta/30 text-terracotta"></div>
+
+      <div id="auth-login-pane" class="space-y-3">
+        <div id="persona-list" class="divide-y divide-sand max-h-48 overflow-y-auto"></div>
+        <form onsubmit="submitLoginId(event)" class="pt-3 border-t border-sand flex gap-2">
+          <input id="login-id-input" type="text" placeholder="Enter NYC User ID (e.g. 708, 900)..." class="flex-1 rounded-lg border border-sand bg-cream px-3 py-2 text-xs focus:outline-none focus:border-sage" />
+          <button type="submit" class="px-4 py-2 rounded-lg bg-terracotta text-cream text-xs font-medium">Sign In</button>
+        </form>
+      </div>
+
+      <form id="auth-register-pane" onsubmit="submitRegister(event)" class="hidden space-y-3 text-xs">
+        <div>
+          <label class="block text-muted mb-1">Your Name</label>
+          <input id="reg-name" type="text" required placeholder="e.g. Tyara" class="w-full rounded-lg border border-sand bg-cream px-3 py-2 text-xs" />
+        </div>
+        <div>
+          <label class="block text-muted mb-1">Favorite NYC Area</label>
+          <select id="reg-area" class="w-full rounded-lg border border-sand bg-cream px-3 py-2 text-xs">
+            <option value="midtown">Midtown Manhattan</option>
+            <option value="soho">SoHo &amp; Lower Manhattan</option>
+            <option value="brooklyn">Brooklyn</option>
+            <option value="upper">Upper Manhattan</option>
+          </select>
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-lg bg-sage text-cream font-medium">Create Account</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="custom-modal" class="hidden fixed inset-0 z-50 bg-espresso/40 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-paper border border-sand rounded-2xl p-6 space-y-4 shadow-xl">
+      <div class="flex items-start justify-between">
+        <div>
+          <h2 class="font-serif text-xl font-semibold">Try Your Own Route</h2>
+          <p class="text-xs text-muted mt-0.5">Tap recent stops to see curated spots nearby.</p>
+        </div>
+        <button onclick="closeModal('custom-modal')" class="text-xs text-muted hover:text-espresso">Close</button>
+      </div>
+      <select id="custom-area" class="w-full rounded-lg border border-sand bg-cream px-3 py-2 text-xs">
+        <option value="midtown">Midtown Manhattan</option>
+        <option value="soho">SoHo &amp; Lower Manhattan</option>
+        <option value="brooklyn">Brooklyn</option>
+        <option value="upper">Upper Manhattan</option>
+      </select>
+      <div id="custom-stops-box" class="min-h-[40px] p-2.5 rounded-lg bg-cream border border-sand flex flex-wrap gap-1.5 text-xs"></div>
+      <div class="flex flex-wrap gap-1.5 text-xs">
+        <button onclick="addCustomStop('Subway')" class="px-2.5 py-1 rounded-md border border-sand bg-cream hover:border-sage">+ Subway</button>
+        <button onclick="addCustomStop('Office')" class="px-2.5 py-1 rounded-md border border-sand bg-cream hover:border-sage">+ Office</button>
+        <button onclick="addCustomStop('Coffee Shop')" class="px-2.5 py-1 rounded-md border border-sand bg-cream hover:border-sage">+ Coffee Shop</button>
+        <button onclick="addCustomStop('Park')" class="px-2.5 py-1 rounded-md border border-sand bg-cream hover:border-sage">+ Park</button>
+        <button onclick="addCustomStop('Art Gallery')" class="px-2.5 py-1 rounded-md border border-sand bg-cream hover:border-sage">+ Art Gallery</button>
+      </div>
+      <div class="flex justify-end gap-2 text-xs">
+        <button onclick="customStops=[]; renderCustomStops();" class="px-3 py-2 text-muted">Reset</button>
+        <button onclick="submitCustomRoute()" class="px-4 py-2 rounded-lg bg-sage text-cream font-medium">Show 5 Spots</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="legal-modal" class="hidden fixed inset-0 z-50 bg-espresso/40 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="w-full max-w-lg bg-paper border border-sand rounded-2xl p-6 space-y-4 shadow-xl">
+      <div class="flex items-start justify-between">
+        <h2 id="legal-title" class="font-serif text-xl font-semibold"></h2>
+        <button onclick="closeModal('legal-modal')" class="text-xs text-muted hover:text-espresso">Close</button>
+      </div>
+      <div id="legal-body" class="text-xs text-espresso/90 leading-relaxed space-y-2.5"></div>
+    </div>
+  </div>
+
+  <script>
+    const FOOD_PHOTOS = {
+      coffee: 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&w=200&q=80',
+      bakery: 'https://images.unsplash.com/photo-1555507036-ab1f4038808a?auto=format&fit=crop&w=200&q=80',
+      sushi: 'https://images.unsplash.com/photo-1579871494447-9811cf80d66c?auto=format&fit=crop&w=200&q=80',
+      burger: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=200&q=80',
+      diner: 'https://images.unsplash.com/photo-1567620905732-2d1ec7ab7445?auto=format&fit=crop&w=200&q=80',
+      italian: 'https://images.unsplash.com/photo-1473093295043-cdd812d0e601?auto=format&fit=crop&w=200&q=80',
+      pizza: 'https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?auto=format&fit=crop&w=200&q=80',
+      mexican: 'https://images.unsplash.com/photo-1565299585323-38d6b0865b47?auto=format&fit=crop&w=200&q=80',
+      ramen: 'https://images.unsplash.com/photo-1569718212165-3a8278d5f624?auto=format&fit=crop&w=200&q=80',
+      salad: 'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?auto=format&fit=crop&w=200&q=80',
+      dessert: 'https://images.unsplash.com/photo-1563805042-7684c019e1cb?auto=format&fit=crop&w=200&q=80',
+      default: 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=200&q=80',
+    };
+
+    function photoForCategory(cat = '') {
+      const c = cat.toLowerCase();
+      if (c.includes('coffee') || c.includes('cafe') || c.includes('tea')) return FOOD_PHOTOS.coffee;
+      if (c.includes('bakery') || c.includes('donut') || c.includes('bagel')) return FOOD_PHOTOS.bakery;
+      if (c.includes('sushi') || c.includes('japanese')) return FOOD_PHOTOS.sushi;
+      if (c.includes('burger') || c.includes('american') || c.includes('bbq') || c.includes('steak')) return FOOD_PHOTOS.burger;
+      if (c.includes('diner') || c.includes('breakfast')) return FOOD_PHOTOS.diner;
+      if (c.includes('italian') || c.includes('french')) return FOOD_PHOTOS.italian;
+      if (c.includes('pizza')) return FOOD_PHOTOS.pizza;
+      if (c.includes('mexican') || c.includes('taco') || c.includes('burrito')) return FOOD_PHOTOS.mexican;
+      if (c.includes('ramen') || c.includes('noodle') || c.includes('chinese') || c.includes('thai')) return FOOD_PHOTOS.ramen;
+      if (c.includes('salad') || c.includes('deli') || c.includes('sandwich')) return FOOD_PHOTOS.salad;
+      if (c.includes('dessert') || c.includes('ice cream') || c.includes('cupcake')) return FOOD_PHOTOS.dessert;
+      return FOOD_PHOTOS.default;
+    }
+
+    const state = {
+      tab: 'for-you',
+      mood: 'all',
+      exploreArea: 'all',
+      feed: null,
+      wishlist: [],
+      selectedPoiId: null,
+      pinnedLoc: null,
+      auth: JSON.parse(localStorage.getItem('cravenext_auth') || 'null'),
+    };
+    let customStops = ['Subway', 'Office', 'Coffee Shop'];
+    let map = null, mapLayer = null, markersById = {};
+
+    function activeUserId() {
+      return state.auth?.user_id || state.feed?.user_id || '708';
+    }
+
+    function showToast(msg) {
+      document.getElementById('toast-msg').textContent = msg;
+      document.getElementById('toast').classList.remove('hidden');
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    function bookmarkSvg(filled) {
+      return `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="${filled ? '#D94E28' : 'none'}" stroke="${filled ? '#D94E28' : '#6E655E'}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>`;
+    }
+
+    function initMap() {
+      if (map) return;
+      map = L.map('nyc-map', { center: [40.7549, -73.9840], zoom: 14 });
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors',
+        maxZoom: 19,
+      }).addTo(map);
+      mapLayer = L.layerGroup().addTo(map);
+
+      map.on('click', (e) => {
+        state.pinnedLoc = { lat: e.latlng.lat, lon: e.latlng.lng };
+        loadFeed(activeUserId(), 'Updating spots near your new pin...');
+      });
+    }
+
+    function makeSpotIcon(rank, active) {
+      const sz = active ? 32 : 26;
+      return L.divIcon({
+        className: '',
+        html: `<div style="width:${sz}px;height:${sz}px;border-radius:999px;background:${active ? '#4D6B53' : '#D94E28'};color:#FAF7F2;border:2px solid #FAF7F2;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;box-shadow:0 3px 8px rgba(0,0,0,0.25);">${rank}</div>`,
+        iconSize: [sz, sz],
+        iconAnchor: [sz / 2, sz / 2],
+      });
+    }
+
+    function renderMap() {
+      if (!map || !state.feed) return;
+      mapLayer.clearLayers();
+      markersById = {};
+      const { center, history, spots } = state.feed;
+      const bounds = [];
+
+      const trailPts = (history || []).filter(h => h.lat && h.lon).map(h => [h.lat, h.lon]);
+      if (trailPts.length > 1) {
+        L.polyline(trailPts, { color: '#D94E28', weight: 2, dashArray: '4,5', opacity: 0.65 }).addTo(mapLayer);
+      }
+
+      const userIcon = L.divIcon({
+        className: '',
+        html: `<div style="display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-92%);">
+          <svg width="32" height="36" viewBox="0 0 64 64" fill="none" style="filter:drop-shadow(0 3px 6px rgba(28,25,23,0.28));">
+            <path d="M32 4C18.7 4 8 14.7 8 28C8 44.5 32 60 32 60C32 60 56 44.5 56 28C56 14.7 45.3 4 32 4Z" fill="#4D6B53"/>
+            <circle cx="32" cy="27" r="11" fill="#FAF7F2"/>
+            <circle cx="32" cy="27" r="5" fill="#D94E28"/>
+          </svg>
+          <span style="margin-top:-2px;background:#4D6B53;color:#FAF7F2;font-size:10px;font-weight:600;padding:1px 7px;border-radius:999px;white-space:nowrap;box-shadow:0 2px 4px rgba(0,0,0,0.18);">You are here</span>
+        </div>`,
+        iconSize: [76, 52],
+        iconAnchor: [38, 36],
+      });
+      L.marker([center.lat, center.lon], { icon: userIcon, zIndexOffset: 1000 })
+        .bindPopup(`<strong>You are here</strong><br/><span style="font-size:11px;color:#6E655E;">${state.feed.area}</span>`)
+        .addTo(mapLayer);
+      document.getElementById('user-coords').textContent = `${center.lat.toFixed(4)}, ${center.lon.toFixed(4)}`;
+      bounds.push([center.lat, center.lon]);
+
+      spots.forEach(spot => {
+        const icon = makeSpotIcon(spot.rank, false);
+        const m = L.marker([spot.lat, spot.lon], { icon })
+          .bindPopup(`<strong>${spot.rank}. ${spot.name}</strong><br/><span style="font-size:11px;color:#6E655E;">${spot.category} &middot; ${spot.walk_mins} min walk</span>`)
+          .on('click', () => hoverSpot(spot.poi_id))
+          .addTo(mapLayer);
+        markersById[spot.poi_id] = { marker: m, rank: spot.rank };
+        bounds.push([spot.lat, spot.lon]);
+      });
+
+      if (bounds.length > 1) map.fitBounds(bounds, { padding: [36, 36], maxZoom: 15 });
+    }
+
+    function centerOnUser() {
+      if (!map || !state.feed) return;
+      map.flyTo([state.feed.center.lat, state.feed.center.lon], 15, { duration: 0.6 });
+    }
+
+    function showActionLoader(msg = 'Finding the best spots...') {
+      document.getElementById('action-loader-text').textContent = msg;
+      document.getElementById('action-loader').classList.remove('hidden');
+    }
+
+    function hideActionLoader() {
+      document.getElementById('action-loader').classList.add('hidden');
+    }
+
+    function hideSplash() {
+      const el = document.getElementById('splash-loader');
+      if (!el || el.dataset.done) return;
+      el.dataset.done = '1';
+      el.classList.add('fade-out');
+      setTimeout(() => el.classList.add('hidden'), 520);
+    }
+
+    async function loadFeed(uid, loadingMsg = null) {
+      if (loadingMsg) showActionLoader(loadingMsg);
+      try {
+        const hour = new Date().getHours();
+        let url = `/api/users/${encodeURIComponent(uid)}/feed?mood=${encodeURIComponent(state.mood)}&hour=${hour}`;
+        if (state.pinnedLoc) url += `&lat=${state.pinnedLoc.lat}&lon=${state.pinnedLoc.lon}`;
+        const res = await fetch(url);
+        state.feed = await res.json();
+        state.selectedPoiId = null;
+        await loadWishlist(state.feed.user_id);
+        renderHeader();
+        renderForYou();
+      } finally {
+        hideActionLoader();
+      }
+    }
+
+    async function loadRandomUser() {
+      showActionLoader('Exploring another NYC traveler...');
+      try {
+        state.pinnedLoc = null;
+        const hour = new Date().getHours();
+        const exclude = state.feed?.user_id || '';
+        const res = await fetch(`/api/users/random?exclude=${encodeURIComponent(exclude)}&mood=${encodeURIComponent(state.mood)}&hour=${hour}`);
+        state.feed = await res.json();
+        state.selectedPoiId = null;
+        await loadWishlist(state.feed.user_id);
+        switchTab('for-you');
+        renderHeader();
+        renderForYou();
+      } finally {
+        hideActionLoader();
+      }
+    }
+
+    async function loadWishlist(uid) {
+      const res = await fetch(`/api/wishlist/${encodeURIComponent(uid)}`);
+      const data = await res.json();
+      state.wishlist = data.items || [];
+      document.getElementById('nav-saved-count').textContent = state.wishlist.length;
+      document.getElementById('mnav-saved-count').textContent = state.wishlist.length;
+    }
+
+    function renderHeader() {
+      const box = document.getElementById('auth-area');
+      if (state.auth) {
+        box.innerHTML = `<div class="inline-flex items-center gap-1.5 pl-3.5 pr-2 py-1.5 rounded-full bg-terracotta text-cream font-medium">
+          <span>${state.auth.name}</span>
+          <button onclick="logout()" class="px-1 hover:opacity-75" title="Sign out">&times;</button>
+        </div>`;
+      } else {
+        box.innerHTML = `<button onclick="openLoginModal()" class="px-4 py-1.5 rounded-full bg-terracotta text-cream font-medium hover:opacity-90">Login</button>`;
+      }
+    }
+
+    function renderForYou() {
+      if (!state.feed) return;
+      const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const salutation = state.feed.greeting.split(',')[0] || 'Good afternoon';
+      const displayName = state.auth ? state.auth.name : (state.feed.user_id === '708' ? 'Guest' : state.feed.display_name);
+      document.getElementById('hero-greeting').textContent = `${salutation}, ${displayName}`;
+      document.getElementById('area-sub').textContent = `Curated walking route based on your preferences · ${state.feed.area}`;
+      document.getElementById('time-badge').textContent = `· ${nowStr}`;
+      renderForYouList();
+      initMap();
+      setTimeout(() => { map.invalidateSize(); renderMap(); }, 60);
+    }
+
+    function renderForYouList() {
+      const savedIds = new Set(state.wishlist.map(w => w.poi_id));
+      document.getElementById('for-you-list').innerHTML = state.feed.spots.map(s => {
+        const active = s.poi_id === state.selectedPoiId;
+        const isSaved = savedIds.has(s.poi_id);
+        const imgUrl = photoForCategory(s.category);
+        return `
+          <article onclick="openSpotDetail(${s.poi_id})" onmouseenter="hoverSpot(${s.poi_id})" onmouseleave="hoverSpot(null)"
+            class="cursor-pointer py-4 px-2 -mx-2 rounded-lg transition-colors flex items-center justify-between gap-4 ${active ? 'bg-chip/65' : 'hover:bg-chip/40'}">
+            <div class="flex items-start gap-3 min-w-0">
+              <span class="font-serif text-lg font-medium text-muted w-5 shrink-0 pt-0.5">${s.rank}.</span>
+              <div class="min-w-0 space-y-1.5">
+                <h3 class="font-serif text-[19px] leading-snug font-semibold text-espresso">${s.name}</h3>
+                <div class="flex items-center gap-2.5 flex-wrap text-xs">
+                  <span class="px-2 py-0.5 rounded bg-chip text-espresso/85 font-medium">${s.category}</span>
+                  <span class="text-muted">${s.walk_mins} min walk</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-3.5 shrink-0">
+              <button onclick="event.stopPropagation(); toggleSaveSpot(${s.poi_id})" class="p-1.5 hover:opacity-75" title="${isSaved ? 'Saved' : 'Save spot'}">
+                ${bookmarkSvg(isSaved)}
+              </button>
+              <img src="${imgUrl}" alt="${s.category}" loading="lazy"
+                class="w-16 h-16 rounded-xl object-cover bg-chip shrink-0" />
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    function hoverSpot(poiId) {
+      if (state.selectedPoiId === poiId) return;
+      state.selectedPoiId = poiId;
+      renderForYouList();
+      Object.entries(markersById).forEach(([id, obj]) => {
+        const isTarget = Number(id) === poiId;
+        obj.marker.setIcon(makeSpotIcon(obj.rank, isTarget));
+        if (isTarget) obj.marker.openPopup();
+        else obj.marker.closePopup();
+      });
+    }
+
+    function setMood(m) {
+      state.mood = m;
+      document.querySelectorAll('.mood-btn').forEach(b => {
+        const on = b.id === 'mood-' + m;
+        b.className = on
+          ? 'mood-btn px-3.5 py-1.5 rounded-md bg-sage text-cream'
+          : 'mood-btn px-3.5 py-1.5 rounded-md border border-sand bg-paper text-espresso/80 hover:border-sage/50';
+      });
+      loadFeed(activeUserId(), 'Curating matching spots...');
+    }
+
+    function useMyGps() {
+      if (!navigator.geolocation) { showToast('Geolocation is not supported by your browser.'); return; }
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+          const res = await fetch(`/api/gps-check?lat=${pos.coords.latitude}&lon=${pos.coords.longitude}`);
+          const data = await res.json();
+          state.pinnedLoc = { lat: data.lat, lon: data.lon };
+          showToast(data.message);
+          loadFeed(activeUserId());
+        },
+        () => {
+          state.pinnedLoc = { lat: 40.7549, lon: -73.9840 };
+          showToast('Location permission denied — using Midtown Manhattan demo pin.');
+          loadFeed(activeUserId());
+        }
+      );
+    }
+
+    async function toggleSaveSpot(poiId) {
+      const spot = state.feed?.spots.find(s => s.poi_id === poiId) || state.wishlist.find(w => w.poi_id === poiId) || state._exploreMap?.[poiId];
+      if (!spot) return;
+      const res = await fetch('/api/wishlist/toggle', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          user_id: activeUserId(),
+          poi_id: spot.poi_id,
+          name: spot.name,
+          category: spot.category,
+          neighborhood: spot.neighborhood,
+          lat: spot.lat,
+          lon: spot.lon,
+        }),
+      });
+      const data = await res.json();
+      state.wishlist = data.items;
+      document.getElementById('nav-saved-count').textContent = state.wishlist.length;
+      document.getElementById('mnav-saved-count').textContent = state.wishlist.length;
+      if (state.tab === 'for-you') renderForYouList();
+      if (state.tab === 'saved') renderSaved();
+      if (state.tab === 'explore') loadExplore();
+    }
+
+    function openSpotDetail(poiId) {
+      const spot = state.feed?.spots.find(s => s.poi_id === poiId) || state._exploreMap?.[poiId];
+      if (!spot) return;
+      const isSaved = state.wishlist.some(w => w.poi_id === poiId);
+      document.getElementById('sm-img').src = photoForCategory(spot.category);
+      document.getElementById('sm-name').textContent = spot.name;
+      document.getElementById('sm-meta').textContent = `${spot.category} · ${spot.neighborhood}`;
+      document.getElementById('sm-area').textContent = spot.neighborhood;
+      document.getElementById('sm-walk').textContent = `${spot.walk_mins} min walk (${spot.distance_km} km)`;
+      document.getElementById('sm-hours').textContent = spot.hours || 'Open now';
+      document.getElementById('sm-gmaps').href = `https://www.google.com/maps/search/?api=1&query=${spot.lat},${spot.lon}`;
+      document.getElementById('sm-checkin').onclick = async () => {
+        await fetch('/api/checkin', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ user_id: activeUserId(), poi_id: spot.poi_id }),
+        });
+        closeModal('spot-modal');
+        showToast(`Checked in at ${spot.name}! Your For You picks are updated.`);
+        loadFeed(activeUserId());
+      };
+      const saveBtn = document.getElementById('sm-save');
+      saveBtn.textContent = isSaved ? 'Remove from Saved' : 'Save to Wishlist';
+      saveBtn.onclick = async () => { await toggleSaveSpot(spot.poi_id); closeModal('spot-modal'); };
+      document.getElementById('spot-modal').classList.remove('hidden');
+    }
+
+    function switchTab(tab) {
+      state.tab = tab;
+      ['for-you', 'explore', 'saved', 'activity'].forEach(t => {
+        document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
+        const nb = document.getElementById('nav-' + t);
+        const mb = document.getElementById('mnav-' + t);
+        if (nb) nb.className = t === tab ? 'nav-tab text-espresso font-semibold border-b-2 border-sage pb-0.5' : 'nav-tab text-muted hover:text-espresso pb-0.5';
+        if (mb) mb.className = t === tab ? 'mnav-tab text-espresso font-semibold' : 'mnav-tab text-muted';
+      });
+      if (tab === 'for-you' && map) setTimeout(() => map.invalidateSize(), 60);
+      if (tab === 'explore') loadExplore();
+      if (tab === 'saved') renderSaved();
+      if (tab === 'activity') loadActivity();
+    }
+
+    function setExploreArea(area) {
+      state.exploreArea = area;
+      document.querySelectorAll('.exp-btn').forEach(b => {
+        const on = b.id === 'exp-' + area;
+        b.className = on ? 'exp-btn px-3.5 py-1.5 rounded-md bg-sage text-cream' : 'exp-btn px-3.5 py-1.5 rounded-md border border-sand bg-paper text-espresso/80';
+      });
+      loadExplore();
+    }
+
+    async function loadExplore() {
+      const q = document.getElementById('explore-search').value || '';
+      const c = state.feed?.center || { lat: 40.7549, lon: -73.9840 };
+      const res = await fetch(`/api/explore?q=${encodeURIComponent(q)}&area=${state.exploreArea}&lat=${c.lat}&lon=${c.lon}`);
+      const data = await res.json();
+      state._exploreMap = {};
+      const savedIds = new Set(state.wishlist.map(w => w.poi_id));
+      document.getElementById('explore-grid').innerHTML = data.items.map(s => {
+        state._exploreMap[s.poi_id] = s;
+        const isSaved = savedIds.has(s.poi_id);
+        return `
+          <div onclick="openSpotDetail(${s.poi_id})" class="cursor-pointer py-4 flex items-center justify-between gap-4 hover:bg-chip/40 px-2 -mx-2 rounded-lg transition-colors">
+            <div class="min-w-0 space-y-1">
+              <h3 class="font-serif text-lg font-semibold leading-snug">${s.name}</h3>
+              <div class="flex items-center gap-2 text-xs">
+                <span class="px-2 py-0.5 rounded bg-chip text-espresso/85 font-medium">${s.category}</span>
+                <span class="text-muted">${s.walk_mins} min walk</span>
+              </div>
+            </div>
+            <div class="flex items-center gap-3 shrink-0">
+              <button onclick="event.stopPropagation(); toggleSaveSpot(${s.poi_id})" class="p-1">${bookmarkSvg(isSaved)}</button>
+              <img src="${photoForCategory(s.category)}" alt="${s.category}" loading="lazy" class="w-14 h-14 rounded-xl object-cover bg-chip" />
+            </div>
+          </div>
+        `;
+      }).join('') || '<p class="text-xs text-muted py-4">No matching spots found.</p>';
+    }
+
+    function renderSaved() {
+      document.getElementById('saved-grid').innerHTML = state.wishlist.length
+        ? state.wishlist.map(w => `
+          <div class="py-4 flex items-center justify-between gap-4">
+            <div class="space-y-1">
+              <h3 class="font-serif text-lg font-semibold">${w.name}</h3>
+              <div class="text-xs text-muted">${w.category} &middot; ${w.neighborhood}</div>
+              <a href="https://www.google.com/maps/search/?api=1&query=${w.lat},${w.lon}" target="_blank" rel="noopener" class="inline-block text-xs font-medium text-sage hover:underline">
+                Open in Google Maps &rarr;
+              </a>
+            </div>
+            <div class="flex items-center gap-3 shrink-0">
+              <button onclick="toggleSaveSpot(${w.poi_id})" class="text-xs text-terracotta hover:underline">Remove</button>
+              <img src="${photoForCategory(w.category)}" alt="${w.category}" class="w-14 h-14 rounded-xl object-cover bg-chip" />
+            </div>
+          </div>
+        `).join('')
+        : '<p class="text-xs text-muted py-4">No saved places yet. Tap the bookmark icon on any spot.</p>';
+    }
+
+    async function loadActivity() {
+      const res = await fetch(`/api/users/${encodeURIComponent(activeUserId())}/activity`);
+      const data = await res.json();
+      const items = (data.items || []).slice().reverse();
+      document.getElementById('activity-list').innerHTML = items.length
+        ? items.map(a => `
+          <div class="py-3.5 flex items-center justify-between gap-3 text-xs">
+            <div>
+              <div class="font-serif text-base font-semibold">${a.name || a.category}</div>
+              <div class="text-muted">${a.neighborhood || 'New York City'}</div>
+            </div>
+            <span class="font-mono text-muted">${a.time || 'Recent'}</span>
+          </div>
+        `).join('')
+        : '<p class="text-xs text-muted py-4">No recent check-ins recorded yet.</p>';
+    }
+
+    async function openLoginModal() {
+      document.getElementById('auth-error').classList.add('hidden');
+      const res = await fetch('/api/users/presets');
+      const data = await res.json();
+      document.getElementById('persona-list').innerHTML = data.personas.map(p => `
+        <button onclick="loginWithId('${p.user_id}')" class="w-full text-left py-2.5 px-1 hover:bg-chip/50 flex items-center justify-between gap-2 text-xs">
+          <div class="flex items-center gap-2.5">
+            <span class="w-7 h-7 rounded-full text-cream font-semibold flex items-center justify-center" style="background:${p.avatar_bg}">${p.name[0]}</span>
+            <div>
+              <div class="font-semibold">${p.name}</div>
+              <div class="text-[11px] text-muted">${p.tagline}</div>
+            </div>
+          </div>
+          <span class="font-mono text-muted">#${p.user_id}</span>
+        </button>
+      `).join('');
+      document.getElementById('login-modal').classList.remove('hidden');
+    }
+
+    function setAuthTab(t) {
+      document.getElementById('auth-login-pane').classList.toggle('hidden', t !== 'login');
+      document.getElementById('auth-register-pane').classList.toggle('hidden', t !== 'register');
+      document.getElementById('atab-login').className = t === 'login' ? 'py-1.5 rounded-md bg-sage text-cream' : 'py-1.5 rounded-md text-muted';
+      document.getElementById('atab-register').className = t === 'register' ? 'py-1.5 rounded-md bg-sage text-cream' : 'py-1.5 rounded-md text-muted';
+    }
+
+    async function loginWithId(uid) {
+      const errBox = document.getElementById('auth-error');
+      errBox.classList.add('hidden');
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ user_id: uid }),
+      });
+      const data = await res.json();
+      if (!res.ok) { errBox.textContent = data.detail || 'User not found'; errBox.classList.remove('hidden'); return; }
+      state.auth = data;
+      state.pinnedLoc = null;
+      localStorage.setItem('cravenext_auth', JSON.stringify(data));
+      closeModal('login-modal');
+      loadFeed(data.user_id);
+    }
+
+    function submitLoginId(e) { e.preventDefault(); const v = document.getElementById('login-id-input').value.trim(); if (v) loginWithId(v); }
+
+    async function submitRegister(e) {
+      e.preventDefault();
+      const res = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: document.getElementById('reg-name').value.trim(), preferred_area: document.getElementById('reg-area').value }),
+      });
+      const data = await res.json();
+      state.auth = data;
+      state.pinnedLoc = null;
+      localStorage.setItem('cravenext_auth', JSON.stringify(data));
+      closeModal('login-modal');
+      loadFeed(data.user_id);
+    }
+
+    function logout() {
+      state.auth = null;
+      state.pinnedLoc = null;
+      state.mood = 'all';
+      localStorage.removeItem('cravenext_auth');
+      document.querySelectorAll('.mood-btn').forEach(b => {
+        b.className = b.id === 'mood-all'
+          ? 'mood-btn px-3.5 py-1.5 rounded-md bg-sage text-cream'
+          : 'mood-btn px-3.5 py-1.5 rounded-md border border-sand bg-paper text-espresso/80 hover:border-sage/50';
+      });
+      renderHeader();
+      switchTab('for-you');
+      loadFeed('708', 'Switching back to Guest...');
+    }
+    function openCustomModal() { renderCustomStops(); document.getElementById('custom-modal').classList.remove('hidden'); }
+    function addCustomStop(s) { if (customStops.length >= 5) customStops.shift(); customStops.push(s); renderCustomStops(); }
+    function renderCustomStops() {
+      document.getElementById('custom-stops-box').innerHTML = customStops.length
+        ? customStops.map(s => `<span class="px-2.5 py-1 rounded-md bg-paper border border-sand">${s}</span>`).join(' &rarr; ')
+        : '<span class="text-muted">Tap stops below...</span>';
+    }
+    async function submitCustomRoute() {
+      const area = document.getElementById('custom-area').value;
+      closeModal('custom-modal');
+      switchTab('for-you');
+      showActionLoader('Finding personalized spots for your route...');
+      try {
+        const res = await fetch('/api/recommend/custom', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ stops: customStops, area, mood: state.mood }),
+        });
+        state.feed = await res.json();
+        state.selectedPoiId = null;
+        renderForYou();
+      } finally {
+        hideActionLoader();
+      }
+    }
+
+    function openLegalModal(kind) {
+      const title = document.getElementById('legal-title');
+      const body = document.getElementById('legal-body');
+      if (kind === 'privacy') {
+        title.textContent = 'Privacy Policy';
+        body.innerHTML = '<p>CraveNext NYC respects your privacy under Indonesian PDP Law (UU No. 27/2022) and GDPR principles. We only store your display name, saved wishlist, and check-ins created in this app.</p>';
+      } else if (kind === 'terms') {
+        title.textContent = 'Terms & Conditions';
+        body.innerHTML = '<p>CraveNext NYC provides curated dining recommendations across New York City. Walking distances and hours are estimates; please verify venue hours before visiting.</p>';
+      } else {
+        title.textContent = 'Delete Account & Data';
+        body.innerHTML = `<p>Permanently delete saved profile, wishlist, and check-ins for <strong>#${activeUserId()}</strong>.</p>
+          <button onclick="confirmDeleteAccount()" class="px-4 py-2 rounded-lg bg-terracotta text-cream font-medium">Permanently Delete My Data</button>`;
+      }
+      document.getElementById('legal-modal').classList.remove('hidden');
+    }
+
+    async function confirmDeleteAccount() {
+      await fetch('/api/account/delete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ user_id: activeUserId() }),
+      });
+      logout();
+      state.wishlist = [];
+      closeModal('legal-modal');
+      showToast('Your saved account data and wishlist have been deleted.');
+      loadFeed('708');
+    }
+
+    renderHeader();
+    Promise.all([
+      loadFeed(activeUserId()),
+      new Promise(r => setTimeout(r, 850)),
+    ]).finally(hideSplash);
+  </script>
+</body>
+</html>

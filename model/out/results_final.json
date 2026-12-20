@@ -1,0 +1,26 @@
+{
+ "zero_shot": {
+  "tag": "zero_shot",
+  "n": 500,
+  "Acc1": 0.266,
+  "Acc5": 0.464,
+  "MRR5": 0.3475,
+  "answer_in_prompt": 0.774
+ },
+ "finetuned_subset_sama": {
+  "tag": "finetuned",
+  "n": 500,
+  "Acc1": 0.306,
+  "Acc5": 0.624,
+  "MRR5": 0.4303,
+  "answer_in_prompt": 0.774
+ },
+ "finetuned_penuh": {
+  "tag": "finetuned",
+  "n": 1500,
+  "Acc1": 0.29,
+  "Acc5": 0.6107,
+  "MRR5": 0.4127,
+  "answer_in_prompt": 0.794
+ }
+}
