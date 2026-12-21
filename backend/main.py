@@ -15,7 +15,6 @@ from poi_service import (
     PERSONAS,
     USERS_FILE,
     WISHLIST_FILE,
-    is_inside_nyc,
     load_json_map,
     save_json_map,
 )
@@ -55,9 +54,13 @@ class RegisterRequest(BaseModel):
 
 
 class CustomRouteRequest(BaseModel):
-    stops: List[str] = Field(default_factory=lambda: ["Subway", "Office", "Coffee Shop"])
+    stops: List[str] = Field(default_factory=lambda: ["Train Station", "Office", "Park"])
     area: str = "midtown"
     mood: str = "all"
+    user_id: Optional[str] = None
+    hour: Optional[int] = None
+    lat: Optional[float] = None
+    lon: Optional[float] = None
 
 
 class WishlistToggleRequest(BaseModel):
@@ -118,7 +121,7 @@ def get_user_feed(
     if user_id in custom_users:
         u = custom_users[user_id]
         return store.recommend_custom(
-            stops=["Subway", "Coffee Shop"],
+            stops=[],
             area=u.get("preferred_area", "midtown"),
             mood=mood,
             display_name=u["name"],
@@ -152,23 +155,10 @@ def explore(
     area: str = "all",
     lat: float = 40.7549,
     lon: float = -73.9840,
+    limit: int = 24,
 ):
-    return {"items": store.explore_spots(query=q, area=area, ref_lat=lat, ref_lon=lon)}
-
-
-@app.get("/api/gps-check")
-def gps_check(lat: float, lon: float):
-    inside = is_inside_nyc(lat, lon)
-    return {
-        "inside_nyc": inside,
-        "lat": lat if inside else 40.7549,
-        "lon": lon if inside else -73.9840,
-        "message": (
-            "Using your live NYC GPS coordinates."
-            if inside
-            else "You're outside NYC — switched to Midtown Manhattan demo pin (tap anywhere on the map to move your pin!)."
-        ),
-    }
+    items, total = store.explore_spots(query=q, area=area, ref_lat=lat, ref_lon=lon, limit=max(1, min(limit, 600)))
+    return {"items": items, "total": total}
 
 
 @app.post("/api/auth/login")
@@ -182,10 +172,10 @@ def login(payload: LoginRequest):
         persona = next((p for p in PERSONAS if p["user_id"] == uid), None)
         return {
             "user_id": uid,
-            "name": persona["name"] if persona else f"Traveler #{uid}",
+            "name": persona["name"] if persona else f"User #{uid}",
             "is_custom": False,
         }
-    raise HTTPException(status_code=404, detail=f"User #{uid} not found. Try 708, 900, 349, 589, or create a new account.")
+    raise HTTPException(status_code=404, detail=f"User #{uid} not found. Try 288, 280, 315, 254, 521, or create a new account.")
 
 
 @app.post("/api/auth/register")
@@ -201,9 +191,31 @@ def register(payload: RegisterRequest):
     return {"user_id": new_id, "name": payload.name.strip(), "is_custom": True}
 
 
+@app.get("/api/pois/search")
+def search_pois(q: str = "", area: str = "midtown", limit: int = 10):
+    return {"items": store.search_all_pois(query=q, area=area, limit=max(1, min(limit, 30)))}
+
+
 @app.post("/api/recommend/custom")
 def custom_recommend(payload: CustomRouteRequest):
-    return store.recommend_custom(stops=payload.stops, area=payload.area, mood=payload.mood)
+    custom_users = load_json_map(USERS_FILE)
+    disp = "Custom Route"
+    if payload.user_id:
+        if payload.user_id in custom_users:
+            disp = custom_users[payload.user_id]["name"]
+        else:
+            persona = next((p for p in PERSONAS if p["user_id"] == payload.user_id), None)
+            disp = persona["name"] if persona else f"User #{payload.user_id}"
+    return store.apply_custom_route(
+        stops=payload.stops,
+        area=payload.area,
+        mood=payload.mood,
+        user_id=payload.user_id,
+        display_name=disp,
+        client_hour=payload.hour,
+        lat_override=payload.lat,
+        lon_override=payload.lon,
+    )
 
 
 @app.get("/api/wishlist/{user_id}")

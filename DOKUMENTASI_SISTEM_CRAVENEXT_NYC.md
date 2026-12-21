@@ -1,52 +1,52 @@
-# Dokumentasi Lengkap Logika Sistem & Model — CraveNext NYC
+# Dokumentasi Sistem dan Model: CraveNext NYC
 
-Dokumen ini menjelaskan secara menyeluruh **alur model AI (hasil eksperimen Kaggle)**, **fungsi setiap file di folder `model/`**, serta **logika kerja, sumber data, rumus, dan output dari setiap fitur di website CraveNext NYC** (`backend/main.py`, `backend/poi_service.py`, `backend/live_llm.py`, dan `backend/static/index.html`).
+Dokumen ini merangkum alur pengerjaan proyek CraveNext NYC secara menyeluruh, mulai dari tahap pengolahan dataset check-in Foursquare New York City, proses pelatihan dan evaluasi model rekomendasi, hingga integrasi hasil model ke dalam aplikasi web.
 
 ---
 
 ## 1. Gambaran Arsitektur Sistem
 
-Sistem **CraveNext NYC** adalah aplikasi web rekomendasi tempat makan dan minum (*Next Point-of-Interest Food & Beverage Recommendation*) di New York City yang menghubungkan hasil pelatihan model **LLM4POI (`Qwen2.5-0.5B-Instruct + LoRA`)** dengan antarmuka pengguna bergaya *Editorial Foodie*.
+**CraveNext NYC** adalah aplikasi web sistem rekomendasi tempat makan dan minum (*Next Point-of-Interest Food & Beverage Recommendation*) di New York City yang mengintegrasikan hasil pelatihan model **LLM4POI (`Qwen2.5-0.5B-Instruct + LoRA`)** ke dalam aplikasi web interaktif.
 
-- **Model & Dataset (`model/`):** Hasil preprocessing Foursquare NYC, ekstraksi kemiripan `Llama-2-7B-LongLoRA`, bobot fine-tuning `Qwen2.5-0.5B + LoRA` (`out/lora_adapter/`), dan hasil prediksi Top-5 (`out/recommendations.csv`).
-- **Backend (`backend/main.py`, `backend/poi_service.py`, `backend/live_llm.py`):** Server Python **FastAPI** yang menyajikan API rekomendasi, pencarian tempat, perhitungan jarak Haversine/GPS, manajemen akun, wishlist, check-in, serta inferensi model LoRA.
-- **Frontend (`backend/static/index.html`):** Antarmuka web satu halaman berbasis HTML, Tailwind CSS, JavaScript, dan peta interaktif **Leaflet + OpenStreetMap**.
+- **Model dan Dataset (`model/`):** Berisi hasil preprocessing dataset Foursquare NYC, ekstraksi kemiripan trajectory dengan `Llama-2-7B-LongLoRA`, bobot fine-tuning `Qwen2.5-0.5B + LoRA` (`out/lora_adapter/`), serta hasil prediksi Top-5 (`out/recommendations.csv`).
+- **Backend (`backend/main.py`, `backend/poi_service.py`, `backend/live_llm.py`):** Server Python berbasis **FastAPI** yang menangani API rekomendasi, pencarian tempat makan, perhitungan jarak Haversine, manajemen sesi akun, wishlist, check-in, serta inferensi model LoRA.
+- **Antarmuka Web (`backend/static/index.html`):** Halaman web satu halaman berbasis HTML, Tailwind CSS, JavaScript, dan peta interaktif **Leaflet + OpenStreetMap**.
 
 ---
 
 ## 2. Alur Pembuatan Model di Kaggle (4 Tahap)
 
-### Tahap 1 — Pembersihan Data & Pembentukan *Trajectory* F&B NYC
+### Tahap 1: Pembersihan Data dan Pembentukan Trajectory F&B NYC
 1. **Sumber Data Mentah:** Dataset check-in Foursquare New York City (**103.941** check-in, **1.075** user unik, **5.099** lokasi/POI, **207** kategori).
-2. **Filter Domain F&B:** Menyaring target kunjungan khusus kategori makanan & minuman (*Restaurant, Coffee Shop, Cafe, Bakery, Sushi Restaurant, Burger Joint, Pizza Place, Deli / Bodega*, dll.) yang populer (**minimal 10 check-in**) sehingga diperoleh **699 target POI F&B**.
-3. **Aturan Pembentukan *Trajectory* (Urutan Perjalanan User):**
-   - `MIN_HIST = 4`: Sebelum tiba di tempat makan (target F&B), user wajib memiliki minimal **4 riwayat kunjungan (*check-in*)** sebelumnya sebagai konteks.
-   - `MAX_BACK_DAYS = 7`: Jika kunjungan di hari yang sama belum mencapai 4 titik, sistem menarik riwayat kunjungan user hingga **maksimal 7 hari ke belakang** (menangkap pola rutinitas siklus mingguan).
-   - `MAX_HIST = 12`: Membatasi panjang riwayat maksimal **12 kunjungan terakhir** agar prompt tetap ringkas dan bebas *noise*.
-4. **Pembagian Kronologis (`80% Train / 20% Test`):**
-   - Data diurutkan berdasarkan waktu kunjungan target (bukan diacak) agar sesuai kondisi nyata (*belajar dari masa lalu untuk memprediksi masa depan*) dan bebas *data leakage*:
+2. **Filter Domain F&B:** Menyaring target kunjungan khusus kategori makanan dan minuman (*Restaurant, Coffee Shop, Cafe, Bakery, Sushi Restaurant, Burger Joint, Pizza Place, Deli / Bodega*, dan lainnya) dengan minimal 10 check-in sehingga diperoleh **699 kandidat target POI F&B** (565 di antaranya muncul aktif pada katalog evaluasi dan web).
+3. **Aturan Pembentukan Trajectory (Urutan Perjalanan User):**
+   - `MIN_HIST = 4`: Sebelum tiba di lokasi makan target, user wajib memiliki minimal **4 riwayat kunjungan (check-in)** sebelumnya sebagai konteks perjalanan.
+   - `MAX_BACK_DAYS = 7`: Jika kunjungan di hari yang sama belum mencapai 4 titik, sistem menarik riwayat kunjungan user hingga **maksimal 7 hari ke belakang** untuk menangkap pola rutinitas mingguan.
+   - `MAX_HIST = 12`: Membatasi panjang riwayat maksimal **12 kunjungan terakhir** agar konteks prompt tetap fokus.
+4. **Pembagian Data Kronologis (`80% Train / 20% Test`):**
+   - Data diurutkan berdasarkan waktu kunjungan target agar model belajar dari data masa lalu untuk memprediksi kunjungan berikutnya tanpa *data leakage*:
      - **Train (80% awal):** **9.518** trajectory
-     - **Test (20% akhir):** **2.285** trajectory (**715** user unik, **4.147** total POI unik)
+     - **Test (20% akhir):** **2.285** trajectory (**715** user unik, **4.134** POI unik terindeks)
 
-### Tahap 2 — Pencarian Riwayat Mirip (*Retrieval* dengan `Llama-2-7B-LongLoRA-32k`)
-- Setiap trajectory diubah menjadi kalimat bahasa Inggris standar:
+### Tahap 2: Pencarian Riwayat Mirip (Retrieval dengan `Llama-2-7B-LongLoRA-32k`)
+- Setiap trajectory dikonversi menjadi kalimat bahasa Inggris terstruktur:
   > `At {YYYY-MM-DD HH:MM:SS}, user {user_id} visited POI id {POI_id} which is a {POI_catname} and has Category id {cat_id}.`
-  - **`key`**: Rangkaian kalimat riwayat perjalanan *sebelum* titik makan target.
-  - **`query`**: Rangkaian kalimat lengkap *termasuk* titik makan target.
-- Model **`Yukang/Llama-2-7b-longlora-32k-ft`** (4-bit NF4) mengekstrak vektor *embedding* menggunakan *attention-weighted pooling* di layer terakhir, lalu menghitung *cosine similarity* untuk mencari **Top-35 trajectory masa lalu yang paling mirip** dengan syarat waktu ketat `end_time < start_time`.
+  - **`key`**: Rangkaian kalimat riwayat perjalanan sebelum titik makan target.
+  - **`query`**: Rangkaian kalimat lengkap termasuk titik makan target.
+- Model **`Yukang/Llama-2-7b-longlora-32k-ft`** (kuantisasi 4-bit NF4) mengekstrak vektor embedding melalui *attention-weighted pooling* di layer terakhir, lalu menghitung *cosine similarity* untuk mengambil **Top-35 trajectory masa lalu yang paling mirip** dengan syarat waktu ketat `end_time < start_time`.
 
-### Tahap 3 — Fine-Tuning LoRA & Prompt Prioritas User (`Qwen2.5-0.5B-Instruct`)
+### Tahap 3: Fine-Tuning LoRA dan Prompt Prioritas User (`Qwen2.5-0.5B-Instruct`)
 - **Konstruksi Prompt RAG (`HIST_CHARS = 10.000` karakter):**
   - **70% kuota awal (`7.000` karakter):** Diisi lebih dulu dengan **riwayat perjalanan masa lalu milik user itu sendiri** (`end_time < start_time`).
   - **30% kuota sisa (`3.000` karakter):** Diisi dengan **trajectory mirip lintas-user** hasil pencarian `Llama-2`.
-  - Strategi ini mendongkrak metrik ketercakupan kandidat di dalam prompt (`answer_in_prompt`) dari `32,93%` menjadi **`79,40%`**.
+  - Pendekatan ini meningkatkan ketercakupan jawaban benar di dalam konteks prompt (`answer_in_prompt`) dari `32,93%` menjadi **`79,40%`**.
 - **Pelatihan Model:**
-  - Base Model: **`Qwen/Qwen2.5-0.5B-Instruct`** + **LoRA (`r = 16, lora_alpha = 32, dropout = 0.05` pada `q_proj, k_proj, v_proj, o_proj`)**.
-  - Dilatih pada hampir seluruh data latih (**`9.512 / 9.518`** sampel) secara paralel di 2x GPU T4 menggunakan `ACC = 8` (*gradient accumulation*) dan `BASE_LR = 1.5e-4` dengan **Cosine Learning Rate Decay** (warmup 30 step).
+  - Base Model: **`Qwen/Qwen2.5-0.5B-Instruct`** dengan **LoRA (`r = 16, lora_alpha = 32, dropout = 0.05` pada `q_proj, k_proj, v_proj, o_proj`)**.
+  - Dilatih pada **`9.512 / 9.518`** sampel data latih menggunakan 2x GPU T4 dengan `ACC = 8` (*gradient accumulation*) dan `BASE_LR = 1.5e-4` (*Cosine Learning Rate Decay*, warmup 30 step).
 
-### Tahap 4 — Evaluasi *Trie-Constrained Beam Search*
-- Saat inferensi, keluaran token dikunci menggunakan struktur **Prefix `TRIE`** berisi **692 ID POI F&B valid** (`" {pid}." + <EOS>`) dan **`num_beams = 5`**.
-- Ini menjamin model **0% halusinasi** (hanya bisa menghasilkan ID tempat F&B yang valid) dan selalu menghasilkan **5 kandidat unik (Top-5)**.
+### Tahap 4: Evaluasi Trie-Constrained Beam Search
+- Saat inferensi, pembentukan token dibatasi menggunakan struktur **Prefix `TRIE`** yang hanya memuat **692 ID POI F&B valid** (`" {pid}." + <EOS>`) dengan **`num_beams = 5`**.
+- Pembatasan ini memastikan output model selalu berupa ID tempat F&B yang valid di dalam katalog serta menghasilkan **5 kandidat unik (Top-5)**.
 - **Hasil Evaluasi Akhir (`out/results_final.json`):**
 
 | Skenario Evaluasi | Jumlah Uji (`n`) | `Acc@1` | `Acc@5` | `MRR@5` | `answer_in_prompt` |
@@ -56,200 +56,144 @@ Sistem **CraveNext NYC** adalah aplikasi web rekomendasi tempat makan dan minum 
 | **Fine-Tuned LoRA (Subset Sama)** | 500 | **30,60%** | **62,40%** | **0,4303** | **77,40%** |
 | **Fine-Tuned LoRA (Test Penuh)** | 1.500 | **29,00%** | **61,07%** | **0,4127** | **79,40%** |
 
-> **Catatan:** Seluruh rekomendasi yang dipakai pada sistem implementasi web adalah hasil model **Fine-Tuned (FT)** (`Acc@5 = 61,07%`), sedangkan *Zero-Shot* hanya digunakan di Kaggle sebagai pembanding ilmiah untuk membuktikan kontribusi pelatihan LoRA.
+> **Catatan:** Rekomendasi yang disajikan pada aplikasi web berasal dari model **Fine-Tuned LoRA** (`Acc@5 = 61,07%`), sedangkan skenario *Zero-Shot* digunakan pada tahap eksperimen untuk mengukur peningkatan akurasi dari proses pelatihan LoRA.
 
 ---
 
-## 3. Penjelasan File di Dalam Folder `model/`
+## 3. Penjelasan File pada Folder `model/`
 
-| Lokasi File | Fungsi & Keterangan |
+| Lokasi File | Fungsi dan Keterangan |
 | :--- | :--- |
-| `nyc_fnb_train.csv` | Dataset trajectory **Train** (80%, 9.518 trajectory) berisi `user_id`, `POI_id`, `venue_id`, `POI_catname`, `latitude`, `longitude`, `UTC_time`, `local_dt`, `trajectory_id`. **Dibaca langsung oleh backend web.** |
-| `nyc_fnb_test.csv` | Dataset trajectory **Test** (20%, 2.285 trajectory). **Dibaca langsung oleh backend web** untuk titik posisi & jejak terbaru user uji. |
-| `out/lora_adapter/` | **Bobot model LoRA hasil fine-tuning** (`adapter_model.safetensors` ~8,7 MB & `adapter_config.json`). Digabungkan ke base model `Qwen/Qwen2.5-0.5B-Instruct` pada `live_llm.py`. |
-| `out/recommendations.csv` | Tabel **1.500 hasil prediksi Top-5** dari model Fine-Tuned (`rekomendasi_finetuned`), Zero-Shot, dan `ground_truth`. **Dibaca langsung oleh backend web** untuk menyajikan tab `For You` secara instan. |
-| `out/results_final.json` | Ringkasan resmi metrik evaluasi akhir (`Acc1`, `Acc5`, `MRR5`, `answer_in_prompt`). |
-| `nyc_pre/train_kq_pairs.json` & `test_kq_pairs.json` | Teks pasangan kalimat `key` dan `query` hasil konversi trajectory. |
-| `nyc_pre/train_kqt.pkl` & `test_kqt.pkl` | Vektor *embedding* hasil ekstraksi `Llama-2-7B-LongLoRA`. |
-| `nyc_pre/train_key_top200.json` & `test_key_top200.json` | Daftar Top-35 ID trajectory masa lalu yang paling mirip untuk tiap sampel (nama file mempertahankan konvensi repo asli LLM4POI). |
-| `feat/test_scores.json` | Skor *cosine similarity* Top-35 pada data uji. |
-| `out/eval_*.jsonl`, `opt.pt`, `state.json`, `train_w*.log` | Log mentah evaluasi per GPU serta checkpoint optimizer untuk fitur *auto-resume* selama pelatihan di Kaggle. |
+| `notebook_model.ipynb` | Notebook eksperimen Kaggle lengkap yang mencakup pembersihan dataset Foursquare NYC, ekstraksi embedding `Llama-2-7B-LongLoRA`, pelatihan `Qwen2.5-0.5B-Instruct + LoRA`, dan evaluasi *Trie-Constrained Beam Search*. |
+| `nyc_fnb_train.csv` | Dataset trajectory **Train** (80%, 9.518 trajectory) berisi `user_id`, `POI_id`, `venue_id`, `POI_catname`, `latitude`, `longitude`, `UTC_time`, `local_dt`, dan `trajectory_id`. Dibaca langsung oleh backend web. |
+| `nyc_fnb_test.csv` | Dataset trajectory **Test** (20%, 2.285 trajectory). Dibaca langsung oleh backend web untuk posisi terakhir dan riwayat perjalanan user uji. |
+| `out/lora_adapter/` | Bobot model LoRA hasil fine-tuning (`adapter_model.safetensors` ~8,3 MB dan `adapter_config.json`). Digunakan bersama base model `Qwen/Qwen2.5-0.5B-Instruct` pada `live_llm.py`. |
+| `out/recommendations.csv` | Tabel **1.500 hasil prediksi Top-5** dari model Fine-Tuned (`rekomendasi_finetuned`), Zero-Shot, dan `ground_truth`. Dibaca langsung oleh backend untuk menyajikan rekomendasi secara instan. |
+| `out/results_final.json` | Ringkasan metrik evaluasi akhir (`Acc1`, `Acc5`, `MRR5`, `answer_in_prompt`). |
+| `nyc_pre/*` dan `feat/*` *(lokal)* | File cache embedding dan skor kemiripan sementara selama pelatihan di Kaggle (tidak ikut diunggah ke GitHub karena berukuran ratusan MB dan tidak dibutuhkan saat web berjalan). |
 
 ---
 
-## 4. Logika Kerja Setiap Fitur & Tampilan di Website (`CraveNext NYC`)
+## 4. Logika Fitur dan Pengolahan Data pada Aplikasi Web
 
-### A. Data yang Dimuat Saat Server Dijalankan (`NYCRecommenderStore` di `poi_service.py`)
-Saat `python main.py` menyala, backend membangun struktur data di memori:
-1. **`poi_catalog` (4.134 POI):** Memetakan setiap `POI_id` ke kategori asli (`POI_catname`), koordinat `lat/lon`, kawasan NYC (`Midtown Manhattan`, `SoHo · Greenwich Village`, `Financial District / Lower NYC`, `Brooklyn`, `Upper Manhattan`), dan total frekuensi `checkins`.
-2. **`fnb_ids` (565 POI F&B aktif)** & **`recs_by_user` (189 user uji):** Mengindeks seluruh hasil rekomendasi Top-5 dari `out/recommendations.csv`.
-3. **Penyimpanan Persisten (`backend/data/`):**
-   - `users.json`: Menyimpan akun baru yang dibuat dari web.
-   - `wishlist.json`: Menyimpan daftar tempat favorit (*Saved*) per `user_id`.
-   - `checkins.json`: Menyimpan riwayat kunjungan baru ketika user menekan tombol *Check-in Here*.
+### A. Katalog POI, Pembagian Wilayah NYC, Penamaan Restoran, dan Gambar
+Saat server `python main.py` dijalankan, kelas `NYCRecommenderStore` pada `poi_service.py` memuat data ke memori:
+
+1. **Pembagian Wilayah NYC (5 Borough / 6 Zona):**
+   Berdasarkan koordinat `latitude` dan `longitude` asli pada dataset, seluruh **565 POI F&B aktif** (dari total 4.134 POI) dikelompokkan ke dalam wilayah geografis New York City berikut:
+   - **Midtown Manhattan** (192 POI F&B)
+   - **Queens** (104 POI F&B)
+   - **SoHo & Lower Manhattan** (77 POI F&B)
+   - **Brooklyn** (68 POI F&B)
+   - **Upper Manhattan** (67 POI F&B)
+   - **Bronx & Staten Island** (57 POI F&B: 55 di Bronx dan 2 di Staten Island)
+
+2. **Penyeragaman Nama Restoran dan 54 Kategori F&B:**
+   - Dataset publik Foursquare NYC hanya menyediakan `POI_id`, kode hash `venue_id`, koordinat, serta kategori asli `POI_catname` (**54 kategori F&B**, seperti *Coffee Shop, Food & Drink Shop, Deli / Bodega, American Restaurant, Cafe, Mexican Restaurant, Bakery, Burger Joint, Pizza Place, Sushi Restaurant*, dan seterusnya) tanpa menyertakan nama merek asli toko demi anonimisasi data.
+   - Agar tampilan konsisten di seluruh kategori dan tidak ada dua lokasi berbeda yang memiliki nama kembar, seluruh **54 kategori F&B** dipetakan ke dalam kamus `CATEGORY_META` dengan pola penamaan seragam:
+     `{Label Tempat Kategori} · {Wilayah} #{POI_id}`
+     (contoh: `Roastery & Espresso Bar · Midtown #3862`, `Neighborhood Grill & Kitchen · Midtown #2375`). Kategori asli Foursquare tetap ditampilkan apa adanya pada badge kategori setiap item.
+
+3. **Pemetaan Gambar Kuliner:**
+   Karena dataset Foursquare tidak menyimpan foto tempat, bagian frontend memetakan 54 kategori F&B ke **12 kelompok foto ilustrasi makanan/minuman** berdasarkan kata kunci kategori (*coffee, bakery, sushi, burger/grill, diner, italian/european, pizza, mexican/latin, ramen/asian, salad/deli, dessert*, dan *default dining*).
 
 ---
 
-### B. Logika Tab `For You` & 4 Tombol Filter (`GET /api/users/{user_id}/feed`)
+### B. Sistem Akun: `Guest`, `Login` (User Dataset), dan `New Account`
 
-Semua filter pada halaman utama memanggil `/api/users/{user_id}/feed?mood=...&hour=...`:
+Aplikasi membedakan perilaku tampilan berdasarkan status sesi pengguna:
 
-1. **Filter `For You` (Default, `mood = "all"`):**
-   - **Untuk 189 User Uji NYC (misal `#708`, `#900`, `#349`, `#589`, `#277`):**
-     Mengambil langsung **Top-5 POI hasil prediksi model Fine-Tuned `Qwen2.5-0.5B + LoRA`** dari `out/recommendations.csv`, lalu menyesuaikan urutan prioritasnya dengan **jam perangkat saat ini (`hour`)**:
-     - Pagi (`05:00–10:59`): mengutamakan *Coffee, Cafe, Bakery, Bagel, Breakfast, Donut*.
-     - Siang (`11:00–14:59`): mengutamakan *Restaurant, Sushi, Ramen, Salad, Sandwich, Deli, Diner, Burger*.
-     - Sore (`15:00–17:59`): mengutamakan *Coffee, Cafe, Bakery, Dessert, Ice Cream, Tea, Snack*.
-     - Malam (`18:00–04:59`): mengutamakan *Restaurant, Steakhouse, Pizza, Burger, BBQ, Ramen, Sushi, Diner*.
-   - **Untuk User Baru / User di Luar 189 User Uji (*Cold-Start*, misal `#158` atau `guest_101`):**
-     - **Mode Default Cepat (`ENABLE_LIVE_LLM = 0`):** Menghitung skor seluruh 565 POI F&B NYC berdasarkan kedekatan jarak dari posisi user, popularitas logaritmik, dan bonus kesesuaian jam:
-       $$\text{score} = \max(0,\, 5.0 - \text{jarak\_km}) + 0.45 \cdot \ln(1 + \text{checkins}) + \text{bonus\_jam}$$
-       kemudian mengambil **Top-5** tertinggi secara instan (< 20 ms).
-     - **Mode Live LLM (`ENABLE_LIVE_LLM = 1`):** Menyusun prompt perjalanan user lalu menjalankan inferensi *live* menggunakan `Qwen/Qwen2.5-0.5B-Instruct` + `out/lora_adapter` + `TRIE` (`num_beams = 5`), dan menyimpan hasilnya di `_llm_cache` agar perpindahan tab berikutnya tetap instan.
+1. **Mode `Guest` (Belum Login):**
+   - Ketika pengguna pertama kali membuka web tanpa login, statusnya adalah **Guest**.
+   - Karena Guest tidak memiliki riwayat kunjungan, **area hasil pada tab `For You` tampil kosong** (meminta pengguna untuk *Sign In* atau memasukkan *Custom Route* terlebih dahulu), **tab `Activity` kosong**, dan **tab `Saved` kosong**.
+   - Jika Guest menekan tombol *Save* atau *Check-in Here* dari halaman *Explore*, sistem akan meminta pengguna untuk login terlebih dahulu agar data tidak tercampur.
+
+2. **Login dengan User Dataset NYC (`POST /api/auth/login`):**
+   - Pengguna dapat memilih salah satu dari 5 profil contoh dengan jarak jalan kaki dekat pada jendela login (**Daniel `#288`**, **Marcus `#280`**, **Chloe `#315`**, **Elena `#254`**, **Ryan `#521`**) atau mengetikkan `user_id` lainnya dari **189 user uji** di dataset NYC.
+   - Setelah login, tab `For You` langsung memuat rekomendasi personal dari model Fine-Tuned LoRA dan tab `Activity` menampilkan jejak kunjungan terakhir user tersebut dari dataset.
+   - Apabila pengguna menekan tombol **`Check-in Here`** pada salah satu tempat, pin lokasi pengguna (`You are here`) otomatis berpindah ke koordinat tempat yang baru dikunjungi tersebut, tempat itu masuk ke riwayat `Activity`, dan sistem menjalankan inferensi model **`Qwen2.5-0.5B-Instruct + LoRA` (`live_llm.py`)** dengan urutan kunjungan terbaru (mengecualikan lokasi tempat pengguna sedang berada serta menjaga radius jalan kaki <= 2,25 km / 30 menit) untuk memperbarui daftar rekomendasi berikutnya secara dinamis.
+
+3. **Buat Akun Baru / `New Account` (`POST /api/auth/register`):**
+   - Pengguna baru mendaftar dengan memasukkan nama (contoh: `Michael`) dan memilih wilayah favorit di NYC (*Midtown, SoHo & Lower, Upper Manhattan, Brooklyn, Queens*, atau *Bronx*). Data akun disimpan ke `backend/data/users.json` dengan ID seperti `guest_101`.
+   - **Konsep Rekomendasi Akun Baru (*Cold-Start* ke Dinamis):**
+     - Saat akun baru selesai dibuat, riwayat pada tab `Activity` masih kosong (0 check-in). Rekomendasi awal pada tab `For You` dihitung menggunakan mekanisme *cold-start* di sekitar titik pusat wilayah yang dipilih user berdasarkan kedekatan jarak, popularitas check-in, dan kesesuaian jam makan.
+     - Begitu pengguna menekan tombol **`Check-in Here`** pada salah satu tempat makan (atau memasukkan **`Custom Route`**), kunjungan tersebut disimpan ke `backend/data/checkins.json` dan muncul di tab `Activity`. Pin lokasi `You are here` otomatis berpindah ke titik kunjungan terakhir tersebut, dan sistem beralih menjalankan inferensi model **`Qwen2.5-0.5B-Instruct + LoRA` (`live_llm.py`)** berdasarkan jejak kunjungan baru pengguna.
+
+---
+
+### C. Logika Tab `For You` dan 4 Filter Rekomendasi (`GET /api/users/{user_id}/feed`)
+
+Setelah pengguna login, keempat tombol filter bekerja dengan perhitungan berikut:
+
+1. **Filter `For You` (`mood = "all"`):**
+   - **Untuk 189 User Uji Dataset NYC:** Model berjalan lebih dulu menghasilkan **Top-5 POI (`Qwen2.5-0.5B + LoRA`)** pada `out/recommendations.csv`, lalu backend hanya mengatur ulang urutan peringkat 1 sampai 5 di antara ke-5 kandidat tersebut berdasarkan jam perangkat pengguna (`hour`) tanpa mengeliminasi satu kandidat pun:
+     - Pagi (`05.00 - 10.59`): mengutamakan *Coffee, Cafe, Bakery, Bagel, Breakfast, Donut*.
+     - Siang (`11.00 - 14.59`): mengutamakan *Restaurant, Sushi, Ramen, Salad, Sandwich, Deli, Diner, Burger, Burrito, Taco*.
+     - Sore (`15.00 - 17.59`): mengutamakan *Coffee, Cafe, Bakery, Dessert, Ice Cream, Tea, Snack, Cupcake*.
+     - Malam (`18.00 - 04.59`): mengutamakan *Restaurant, Steakhouse, Pizza, Burger, BBQ, Ramen, Sushi, Diner*.
+   - **Untuk Sesi Setelah Check-in Baru, Custom Route, Akun Baru (*Cold-Start*), atau Pindah Pin Peta:**
+     - **Inferensi Live Model LoRA (Otomatis aktif jika `torch`, `transformers`, dan `peft` tersedia, serta user memiliki riwayat check-in / Custom Route):** Riwayat hingga 5 titik kunjungan terakhir user disusun menjadi prompt kalimat perjalanan dan dijalankan langsung melalui `Qwen2.5-0.5B-Instruct` + `out/lora_adapter` + `TRIE` (mengecualikan ID lokasi tempat user sedang berdiri serta memprioritaskan hasil dalam jangkauan jalan kaki <= 2,25 km / 30 menit).
+     - **Perhitungan Skor *Cold-Start* dan Pindah Pin Manual (Saat akun baru masih 0 check-in, pin peta digeser manual, atau jika `ENABLE_LIVE_LLM = 0`):** Sistem menilai 565 POI F&B menggunakan rumus skor gabungan:
+
+$$S = \max(0,\, 5.0 - d) + 0.45 \ln(1 + c) + b + a$$
+
+     Keterangan variabel:
+     - $d$ = jarak Haversine dari posisi user ke lokasi POI (dalam satuan km)
+     - $c$ = total frekuensi check-in historis POI pada dataset NYC
+     - $b$ = bonus kesesuaian kategori terhadap jam saat ini ($2.0$ hingga $2.5$ jika cocok, $0$ jika tidak)
+     - $a$ = bonus afinitas kategori sebesar $1.2$ apabila kategori POI sama dengan salah satu dari 2 check-in terakhir user
 
 2. **Filter `Coffee & Bakery` (`mood = "cafe"`):**
-   - Menyaring hasil rekomendasi model yang kategorinya termasuk kafe/bakery (`cafe, coffee, bakery, dessert, donut, bagel, ice cream, tea, cupcake`).
-   - Jika yang cocok kurang dari 5 tempat, sisa slot dilengkapi otomatis dari **565 katalog POI F&B** khusus kategori kafe/bakery terdekat & terpopuler:
-     $$\text{score} = \max(0,\, 6.0 - \text{jarak\_km}) + 0.40 \cdot \ln(1 + \text{checkins})$$
-   - **Output:** 5 tempat yang **100% kategori Coffee & Bakery**.
+   - Menyaring kandidat rekomendasi yang termasuk kategori kafe dan roti (*cafe, coffee, bakery, dessert, donut, bagel, ice cream, tea, cupcake, candy*).
+   - Apabila kandidat dari hasil model kurang dari 5 tempat, sisa slot dilengkapi dari katalog 565 POI F&B khusus kategori kafe/bakery menggunakan skor:
+
+$$S_{\text{fill}} = \max(0,\, 6.0 - d) + 0.40 \ln(1 + c)$$
 
 3. **Filter `Full Meal` (`mood = "heavy"`):**
-   - Bekerja dengan mekanisme yang sama seperti `Coffee & Bakery`, namun khusus menyaring kategori makanan berat (`restaurant, burger, ramen, sushi, bbq, pizza, diner, steakhouse, noodle, taco, burrito, wings, fried chicken, deli, sandwich`).
-   - **Output:** 5 tempat yang **100% kategori makanan berat**.
+   - Menggunakan mekanisme pengisian yang sama seperti `Coffee & Bakery`, tetapi khusus menyaring kategori makanan berat (*restaurant, burger, ramen, sushi, bbq, pizza, diner, steakhouse, noodle, taco, burrito, wings, fried chicken, deli, sandwich, falafel, hot dog*).
 
 4. **Filter `Nearest` (`mood = "nearby"`):**
-   - **Tidak memanggil model LLM.** Backend menghitung jarak permukaan bumi menggunakan rumus **Haversine** (dalam km) dari titik posisi user (`ref_lat, ref_lon`) ke seluruh **565 POI F&B**.
-   - Mengurutkan murni dari jarak paling dekat (jika jarak sama, dipilih yang jumlah `checkins`-nya lebih tinggi) dan mengambil **5 tempat terdekat**.
-   - **Rumus Estimasi Jalan Kaki:** Menggunakan kecepatan jalan rata-rata $4{,}5\text{ km/jam}$ ($0{,}075\text{ km/menit}$):
-     $$\text{walk\_mins} = \max\left(2,\, \min\left(45,\, \text{round}\left(\frac{\text{jarak\_km}}{0.075}\right)\right)\right)$$
+   - Mengurutkan seluruh 565 POI F&B murni berdasarkan jarak permukaan bumi (**Haversine**) paling dekat dari posisi user (apabila jarak sama, diurutkan dari nilai $c$ tertinggi), lalu mengambil 5 tempat terdekat.
+   - Estimasi waktu jalan kaki ($t_{\text{walk}}$, dalam menit) dihitung menggunakan kecepatan jalan rata-rata $4.5\text{ km/jam}$ ($0.075\text{ km/menit}$):
+
+$$t_{\text{walk}} = \max\left(2,\, \min\left(45,\, \text{round}\left(\frac{d}{0.075}\right)\right)\right)$$
 
 ---
 
-### C. Logika Peta Interaktif, GPS, & Detail Tempat
+### D. Logika Peta Interaktif
 
-- **Tombol `Use My GPS` (`GET /api/gps-check`):**
-  Membaca koordinat GPS perangkat melalui `navigator.geolocation`. Backend memeriksa apakah koordinat berada di area New York City (`40.48 <= lat <= 40.93` dan `-74.27 <= lon <= -73.68`):
-  - Jika berada di NYC → memakai koordinat GPS asli pengguna.
-  - Jika berada di luar NYC (misalnya dibuka dari Indonesia) → otomatis mengarahkan ke titik demo **Midtown Manhattan (`40.7549, -73.9840`)** disertai notifikasi informatif agar jarak jalan kaki tetap realistis.
-- **Klik Peta untuk Memindahkan Pin (`You are here`):**
-  Mengklik titik mana pun pada peta NYC memindahkan pin hijau `You are here` ke koordinat tersebut, lalu memanggil `/api/users/{uid}/feed?lat=...&lon=...` untuk memperbarui kawasan, jarak jalan kaki, dan 5 rekomendasi di sekitar titik baru secara instan.
-- **Tombol `Center on Me`:** Mengarahkan ulang tampilan kamera peta (`map.flyTo`) tepat ke pin posisi user saat ini.
-- **Hover Kartu & Klik Pin:** Saat tidak di-hover, popup di peta disembunyikan agar peta bersih; saat kursor diarahkan ke salah satu item daftar, pin nomor terkait berubah hijau sage dan menampilkan popup nama & waktu jalan kaki.
-- **Klik Item → Pop-up Detail Tempat:**
-  - **`Open in Google Maps`:** Membuka tab Google Maps langsung pada koordinat `latitude,longitude` asli tempat tersebut.
-  - **`Check-in Here` (`POST /api/checkin`):** Menyimpan kunjungan baru beserta waktu saat ini ke `data/checkins.json`, memperbarui tab `Activity`, serta menyegarkan rekomendasi `For You`.
-  - **`Save / Bookmark` (`POST /api/wishlist/toggle`):** Menyimpan atau menghapus tempat dari `data/wishlist.json` milik user aktif.
+- **Klik Peta untuk Pindah Titik Lokasi (`You are here`):** Mengklik titik mana pun pada peta NYC memindahkan pin hijau `You are here` ke koordinat tersebut, lalu memperbarui informasi wilayah, jarak jalan kaki, serta 5 rekomendasi di sekitar titik baru tersebut (apabila sudah login).
+- **Tombol `Center on Me`:** Mengarahkan ulang tampilan kamera peta (`map.flyTo`) kembali tepat ke pin lokasi user aktif.
+- **Hover Item dan Klik Pin:** Mengarahkan kursor ke salah satu item daftar mengubah warna pin nomor terkait di peta menjadi hijau serta memunculkan info nama tempat dan estimasi waktu jalan kaki.
+- **Fitur `Custom Route` (`POST /api/recommend/custom` dan `GET /api/pois/search`):**
+  Memungkinkan pengguna memasukkan urutan perjalanan kustom hingga 6 titik berurutan (misalnya dari stasiun kereta, kantor, lalu taman, atau mencari lokasi spesifik berdasarkan `#POI_id` di wilayah NYC pilihan). Sistem memetakan setiap titik ke `POI_id` dan koordinat asli di dataset NYC, menggambar garis rute perjalanan hingga titik lokasi terakhir `You are here` di peta, menyimpannya sebagai rangkaian check-in berurutan ke tab `Activity` (jika sedang login), lalu menjalankan model **`Qwen2.5-0.5B-Instruct + LoRA`** secara *live* untuk merekomendasikan 5 tempat makan/minum berikutnya di sekitar titik terakhir tersebut.
 
 ---
 
-### D. Logika Tab `Explore`, `Saved`, `Activity`, & Sistem Akun
+### E. Logika Tab `Explore`, `Saved`, dan `Activity`
 
 - **Tab `Explore` (`GET /api/explore`):**
-  Menyediakan pencarian kata kunci (`q` dicocokkan terhadap nama, kategori, dan kawasan) serta filter kawasan (`All NYC`, `Midtown`, `SoHo & Lower`, `Brooklyn`, `Upper Manhattan`) di seluruh 565 POI F&B. Hasil diurutkan berdasarkan popularitas (`checkins` tertinggi) lalu jarak terdekat (maksimal 24 item).
-- **Tab `Saved` (`GET /api/wishlist/{user_id}`):**
-  Menampilkan seluruh tempat yang disimpan oleh user aktif beserta tautan langsung ke Google Maps dan tombol `Remove`.
-- **Tab `Activity` (`GET /api/users/{user_id}/activity`):**
-  Menggabungkan jejak kunjungan terakhir user dari dataset NYC (`nyc_fnb_train/test.csv`) dengan check-in baru dari web (`data/checkins.json`), ditampilkan urut dari yang terbaru.
-- **Sistem Akun (`Guest`, `Login`, `New Account`, `Logout`):**
-  - **Mode `Guest` (Default):** Saat belum login, halaman menampilkan sapaan `Guest` dengan sampel profil `#708` agar rekomendasi langsung terlihat tanpa memaksa login.
-  - **`Login` (`POST /api/auth/login`):** Masuk dengan memilih salah satu profil cepat (*Maya `#708`, Sara `#900`, Leo `#349`, Nadia `#589`, Kai `#277`*) atau memasukkan `user_id` NYC mana pun dari dataset.
-  - **`New Account` (`POST /api/auth/register`):** Mendaftarkan pengguna baru (*cold-start*) dengan nama & kawasan favorit di NYC (`guest_101`, dst.).
-  - **`Logout` (Tombol `×` pada nama profil):** Menghapus sesi `localStorage`, mengembalikan filter ke `For You`, mereset pin peta, dan kembali ke tampilan `Guest`.
+  - Menyediakan pencarian kata kunci (mencocokkan nama tempat, kategori, atau wilayah) serta filter 6 wilayah (*All NYC, Midtown, SoHo & Lower, Upper Manhattan, Brooklyn, Queens*, dan *Bronx*).
+  - **Aturan Pengurutan dan Jumlah Tampilan:** Daftar tempat diurutkan berdasarkan **popularitas jumlah check-in terbanyak** (`checkins` tertinggi ke terendah), dan jika jumlah check-in sama diurutkan dari waktu jalan kaki terdekat. Untuk menjaga performa tampilan, halaman menampilkan **24 tempat pertama** terlebih dahulu disertai indikator jumlah total (misal `Showing 24 of 565 places`) dan tombol **`Load More Places`** yang memuat 24 tempat berikutnya setiap kali diklik hingga seluruh 565 POI F&B dapat ditampilkan.
+- **Tab `Saved` (`GET /api/wishlist/{user_id}`):** Menampilkan daftar tempat yang disimpan oleh akun yang sedang login beserta tautan koordinat langsung ke Google Maps.
+- **Tab `Activity` (`GET /api/users/{user_id}/activity`):** Menggabungkan jejak kunjungan terakhir user dari dataset NYC (untuk user dataset) dengan riwayat check-in baru dari web (`backend/data/checkins.json`), diurutkan dari waktu terbaru.
 
 ---
 
-## 5. Contoh Nyata Alur Kerja Model (Studi Kasus `User #708`)
+## 5. Contoh Alur Kerja Model (Studi Kasus `User #288`)
 
-1. **Input Prompt ke Model:**
-   Riwayat 4 kunjungan terakhir `User #708` (*Stadium → Sushi Restaurant → Sushi Restaurant → Train Station*) digabung dengan data historis (70% riwayat lampau `User #708` + 30% trajectory mirip Llama-2), diakhiri pertanyaan:
-   > `... Given the data, at 2013-01-15 16:08:22, which food and beverage place POI id will user 708 visit next? <answer>: At 2013-01-15 16:08:22, user 708 will visit POI id`
-2. **Proses *Trie-Constrained Beam Search* (`num_beams = 5`):**
-   Model `Qwen2.5-0.5B + LoRA` membangkitkan token angka yang dibatasi oleh `Prefix TRIE` (hanya boleh mengikuti jalur 692 ID F&B valid berakhiran titik `.` + `<EOS>`), menghasilkan 5 jalur terbaik:
-   `" 2193."`, `" 2660."`, `" 1191."`, `" 1193."`, `" 1195."`.
-3. **Output & Pemetaan di Web:**
-   - **Ground Truth (Kunjungan Asli):** `POI 2193 (Sushi Restaurant)`
-   - **Top-5 Rekomendasi Model:**
-     1. **`POI 2193` — Sushi Restaurant** *(Tepat di Peringkat #1 → `Acc@1 = 1`, `Acc@5 = 1`, `MRR = 1.0`)*
-     2. `POI 2660` — Food & Drink Shop
-     3. `POI 1191` — Mexican Restaurant
-     4. `POI 1193` — Coffee Shop
-     5. `POI 1195` — Coffee Shop
-   - Kelima ID tersebut kemudian dipetakan oleh backend ke koordinat `latitude` & `longitude` asli di New York City untuk ditampilkan pada daftar `For You` dan peta interaktif.
-
----
-
-## 6. Kumpulan Lengkap Rumus Matematika & Asal-Usulnya
-
-Seluruh rumus yang bekerja di balik sistem ini terbagi secara tegas menjadi **dua kelompok**: **(A) Rumus Baku Ilmiah & Literatur Paper** (inti metodologi model AI & geodesi peta), dan **(B) Rumus *Heuristic Engineering*** (aturan praktis pada lapisan backend aplikasi web).
-
-### Kelompok A — Rumus Baku Ilmiah & Literatur Paper
-
-#### A.1 *Attention-Weighted Trajectory Pooling* (`Llama-2-7B-LongLoRA`, Kaggle Cell 8)
-Untuk merangkum teks *trajectory* sepanjang $T$ token menjadi satu vektor representasi $\mathbf{v}$, bobot perhatian (*attention*) kausal dirata-ratakan di seluruh $N_h$ *attention heads* pada layer terakhir lalu dikalikan dengan *hidden state* akhir $\mathbf{h}_j$:
-
-$$c_j = \frac{1}{N_h \cdot T} \sum_{h=1}^{N_h} \sum_{i=j}^{T} \text{softmax}\!\left(\frac{q_i^{(h)} (k^{(h)})^\top}{\sqrt{d_k}} + M_i\right)_j, \qquad \mathbf{v} = \sum_{j=1}^{T} c_j \, \mathbf{h}_j$$
-
-- **Keterangan:** $q_i^{(h)}, k^{(h)}$ adalah vektor *query* dan *key* setelah RoPE, $d_k$ dimensi head, dan $M_i$ adalah *causal mask* ($-\infty$ untuk posisi masa depan).
-
-#### A.2 *Temporal-Causal Cosine Similarity* (Pencarian Top-35 Riwayat Mirip, Kaggle Cell 8)
-Kemiripan antara riwayat perjalanan saat ini ($\mathbf{v}_{\text{key}}$) dan trajectory masa lalu di pool data latih ($\mathbf{v}_{\text{query}}$):
-
-$$\text{sim}(\mathbf{v}_{\text{key}}, \mathbf{v}_{\text{query}}) = \frac{\mathbf{v}_{\text{key}} \cdot \mathbf{v}_{\text{query}}}{\|\mathbf{v}_{\text{key}}\|_2 \, \|\mathbf{v}_{\text{query}}\|_2}, \qquad \text{dengan syarat } t_{\text{start}}^{\text{target}} > t_{\text{end}}^{\text{pool}}$$
-
-- **Asal-usul:** Mengadopsi kerangka *Key-Query Trajectory Similarity* dari paper **LLM4POI (Peibo Li et al., SIGIR 2024)** dengan pembatas kausalitas waktu agar bebas kebocoran masa depan (*data leakage*).
-
-#### A.3 *Low-Rank Adaptation / LoRA* (`Qwen2.5-0.5B-Instruct`, Kaggle Cell 11)
-Bobot matriks proyeksi asli $W_0$ dibekukan, dan pembaruan bobot direpresentasikan melalui dekomposisi matriks berperingkat rendah (*low-rank*):
-
-$$W' = W_0 + \Delta W = W_0 + \frac{\alpha}{r} B A$$
-
-- **Keterangan:** $r = 16$ (*rank*), $\alpha = 32$ (*scaling factor*), dengan $A \in \mathbb{R}^{r \times d_{\text{in}}}$ dan $B \in \mathbb{R}^{d_{\text{out}} \times r}$ dipasang pada `q_proj, k_proj, v_proj, o_proj`.
-- **Asal-usul:** Paper **LoRA (Edward J. Hu et al., ICLR 2022)**.
-
-#### A.4 *Answer-Only Cross-Entropy Loss* (Kaggle Cell 11)
-Loss pelatihan hanya dihitung pada urutan token jawaban $Y$ (`" {POI_id}." + <EOS>`), bukan pada ribuan token prompt $X$:
-
-$$\mathcal{L}(\theta) = -\frac{1}{|Y|} \sum_{t=1}^{|Y|} \log P_\theta(y_t \mid X, y_{<t})$$
-
-- **Asal-usul:** Fungsi objektif *Masked Causal Language Modeling* standar pada *Instruction Fine-Tuning*.
-
-#### A.5 *Cosine Annealing Learning Rate dengan Linear Warmup* (Kaggle Cell 11)
-Penjadwalan laju belajar $\eta_t$ pada langkah update ke-$t$ dari total $T_{\text{total}}$ langkah:
-
-$$\eta_t = \begin{cases} \eta_{\max} \cdot \dfrac{t}{T_w}, & t \le T_w \\[8pt] \eta_{\min} + \dfrac{1}{2}(\eta_{\max} - \eta_{\min})\!\left(1 + \cos\!\left(\pi \dfrac{t - T_w}{T_{\text{total}} - T_w}\right)\right), & t > T_w \end{cases}$$
-
-- **Keterangan:** $\eta_{\max} = 1{,}5 \times 10^{-4}$, $\eta_{\min} = 0{,}1\,\eta_{\max} = 1{,}5 \times 10^{-5}$, dan langkah *warmup* $T_w = 30$.
-- **Asal-usul:** Paper **SGDR / Cosine Annealing (Ilya Loshchilov & Frank Hutter, ICLR 2017)**.
-
-#### A.6 Metrik Evaluasi Rekomendasi (`Acc@K` dan `MRR@5`, Kaggle Cell 11)
-Untuk $N$ sampel uji, dengan $\text{rank}_i \in \{1, 2, 3, 4, 5\}$ sebagai posisi jawaban benar (`ground_truth`) pada daftar prediksi (atau $\infty$ jika tidak masuk Top-5):
-
-$$\text{Acc@}K = \frac{1}{N} \sum_{i=1}^{N} \mathbb{I}(\text{rank}_i \le K), \qquad \text{MRR@5} = \frac{1}{N} \sum_{i=1}^{N} \frac{\mathbb{I}(\text{rank}_i \le 5)}{\text{rank}_i}$$
-
-- **Asal-usul:** Metrik evaluasi baku internasional di bidang *Information Retrieval & Next-POI Recommender Systems* (SIGIR/KDD).
-
-#### A.7 Rumus Jarak *Haversine* & Waktu Jalan Kaki (`backend/poi_service.py`)
-Menghitung jarak permukaan bumi melengkung $d$ (dalam km) antara koordinat pengguna $(\phi_1, \lambda_1)$ dan lokasi POI $(\phi_2, \lambda_2)$ dalam radian, dengan jari-jari rata-rata bumi $R = 6.371\text{ km}$:
-
-$$a = \sin^2\!\left(\frac{\phi_2 - \phi_1}{2}\right) + \cos(\phi_1)\cos(\phi_2)\sin^2\!\left(\frac{\lambda_2 - \lambda_1}{2}\right), \qquad d = 2R \cdot \text{atan2}\!\left(\sqrt{a},\, \sqrt{1 - a}\right)$$
-
-$$\text{walk\_mins} = \max\!\left(2,\, \min\!\left(45,\, \text{round}\!\left(\frac{d}{0.075}\right)\right)\right)$$
-
-- **Asal-usul:** Rumus trigonometri bola baku di bidang Geodesi/GIS, dikombinasikan dengan kecepatan jalan kaki rata-rata perkotaan ($4{,}5\text{ km/jam} = 75\text{ m/menit} = 0{,}075\text{ km/menit}$). Dipakai pada filter **`Nearest`** dan seluruh label jarak di kartu web.
-
----
-
-### Kelompok B — Rumus *Heuristic Engineering* di Backend Aplikasi Web
-
-> **Penting:** Rumus di bawah ini **bukan bagian dari paper LLM4POI**, melainkan **aturan praktis rekayasa sistem (*heuristic fallback*)** yang ditulis di `backend/poi_service.py` khusus untuk menangani kondisi aplikasi web ketika prediksi precomputed tidak tersedia (misalnya *user baru / cold-start* saat mode tanpa GPU, serta untuk melengkapi sisa slot filter kategori `Coffee & Bakery` dan `Full Meal`).
-
-#### B.1 *Cold-Start Spatial-Popularity-Time Fallback Score*
-$$\text{score}(p) = \max(0,\, 5.0 - d_p) + 0.45 \cdot \ln(1 + \text{checkins}_p) + \text{bonus\_jam}(\text{cat}_p, h)$$
-
-#### B.2 *Category-Specific Fill Score* (`Coffee & Bakery` & `Full Meal`)
-$$\text{score}_{\text{cat}}(p) = \max(0,\, 6.0 - d_p) + 0.40 \cdot \ln(1 + \text{checkins}_p)$$
-
-- **Rasionalitas Komponen Rumus:**
-  1. **$\max(0,\, R_{\max} - d_p)$ (*Linear Distance Decay*):** Memberikan bobot tertinggi bagi tempat makan yang dekat dengan posisi pengguna dalam radius $5\text{–}6\text{ km}$; tempat di luar radius tersebut mendapat skor jarak $0$.
-  2. **$\beta \cdot \ln(1 + \text{checkins}_p)$ (*Logarithmic Popularity Damping*):** Menggunakan fungsi logaritma natural (`ln(1 + x)`) — prinsip standar peredaman frekuensi di *Information Retrieval* — agar tempat yang sangat populer (ratusan check-in) tidak memonopoli hasil dan mengalahkan tempat yang jaraknya tepat di dekat pengguna. Koefisien $0{,}40\text{–}0{,}45$ menyeimbangkan rentang skor popularitas ($\approx 1{,}0\text{–}2{,}8$) terhadap skor jarak ($0\text{–}5$).
-  3. **$\text{bonus\_jam}(\text{cat}_p, h)$ (*Contextual Time-of-Day Boost*, bernilai $+2{,}0$ s/d $+2{,}5$):** Menyesuaikan rekomendasi dengan jam akses pengguna (pagi untuk kopi/sarapan, siang untuk makan siang, sore untuk kafe/camilan, malam untuk makan malam).
+1. **Konteks Perjalanan Input (`User #288` di Midtown Manhattan):**
+   Riwayat 4 kunjungan terakhir `User #288` (*Train Station -> Office -> Train Station -> Mexican Restaurant*) digabungkan dengan konteks historis (70% riwayat lampau `User #288` dan 30% trajectory mirip hasil pencarian Llama-2), lalu diakhiri pertanyaan target pada pukul `07:40:35`:
+   > `... Given the data, at 2012-12-14 07:40:35, which food and beverage place POI id will user 288 visit next? <answer>: At 2012-12-14 07:40:35, user 288 will visit POI id`
+2. **Proses Trie-Constrained Beam Search (`num_beams = 5`):**
+   Model `Qwen2.5-0.5B + LoRA` membangkitkan token angka yang dibatasi oleh `Prefix TRIE` (hanya jalur ID F&B valid berakhiran titik `.` + `<EOS>`), menghasilkan 5 kandidat teratas:
+   `" 2375."`, `" 3862."`, `" 1191."`, `" 3379."`, `" 1193."`.
+3. **Output dan Pemetaan pada Aplikasi Web:**
+   - **Ground Truth (Kunjungan Asli pada Dataset Uji):** `POI 2375 (American Restaurant)`
+   - **Top-5 Prediksi Model Fine-Tuned:**
+     1. **`POI 2375` : American Restaurant** *(Tepat di Peringkat #1 -> `Acc@1 = 1`, `Acc@5 = 1`, `MRR = 1.0`)*
+     2. `POI 3862` : Coffee Shop
+     3. `POI 1191` : Mexican Restaurant
+     4. `POI 3379` : Ice Cream Shop
+     5. `POI 1193` : Coffee Shop
+   - Kelima ID tersebut kemudian dipetakan oleh backend ke koordinat `latitude` dan `longitude` aslinya di Midtown Manhattan untuk disajikan pada daftar rekomendasi `For You` (dengan penyesuaian prioritas jam akses pengguna) serta titik bernomor pada peta interaktif NYC.

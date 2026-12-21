@@ -15,7 +15,7 @@ _DEVICE = "cpu"
 
 
 def is_available() -> bool:
-    if os.getenv("ENABLE_LIVE_LLM", "0") != "1":
+    if os.getenv("ENABLE_LIVE_LLM", "1") == "0":
         return False
     try:
         import torch  # noqa: F401
@@ -61,13 +61,19 @@ def ensure_loaded(adapter_dir: Path, fnb_ids: List[int]) -> bool:
         return True
 
 
-def predict_top5(prompt: str, adapter_dir: Path, fnb_ids: List[int]) -> Optional[List[int]]:
+def predict_top5(
+    prompt: str,
+    adapter_dir: Path,
+    fnb_ids: List[int],
+    exclude_pid: Optional[int] = None,
+) -> Optional[List[int]]:
     if not ensure_loaded(adapter_dir, fnb_ids):
         return None
     import torch
 
+    beams = 6 if exclude_pid is not None else 5
     with torch.no_grad():
-        ids = _TOK(prompt, return_tensors="pt", add_special_tokens=False)["input_ids"][:, -2048:].to(_DEVICE)
+        ids = _TOK(prompt, return_tensors="pt", add_special_tokens=False)["input_ids"][:, -280:].to(_DEVICE)
         plen = ids.shape[1]
         mask = torch.ones_like(ids)
         pad = _TOK.pad_token_id if _TOK.pad_token_id is not None else _EOS
@@ -76,8 +82,8 @@ def predict_top5(prompt: str, adapter_dir: Path, fnb_ids: List[int]) -> Optional
             input_ids=ids,
             attention_mask=mask,
             max_new_tokens=6,
-            num_beams=5,
-            num_return_sequences=5,
+            num_beams=beams,
+            num_return_sequences=beams,
             do_sample=False,
             use_cache=True,
             pad_token_id=pad,
@@ -86,6 +92,8 @@ def predict_top5(prompt: str, adapter_dir: Path, fnb_ids: List[int]) -> Optional
     preds: List[int] = []
     for o in out:
         m = re.search(r"\d+", _TOK.decode(o[plen:], skip_special_tokens=True))
-        if m and int(m.group()) not in preds:
-            preds.append(int(m.group()))
+        if m:
+            pid = int(m.group())
+            if pid != exclude_pid and pid not in preds:
+                preds.append(pid)
     return preds[:5]

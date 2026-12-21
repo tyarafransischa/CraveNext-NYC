@@ -123,9 +123,9 @@
       </div>
 
       <div class="flex items-center gap-2 text-xs">
-        <button onclick="useMyGps()" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full border border-sand bg-paper hover:border-sage text-espresso font-medium transition-colors" title="Use My GPS">
-          <svg class="w-3.5 h-3.5 text-sage" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 2a7 7 0 0 1 7 7c0 5-7 13-7 13S5 14 5 9a7 7 0 0 1 7-7zm0 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/></svg>
-          <span class="hidden sm:inline">Use My GPS</span>
+        <button onclick="openCustomModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-sand bg-paper hover:border-sage text-espresso font-medium transition-colors" title="Custom Route">
+          <svg class="w-3.5 h-3.5 text-sage" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 19a2 2 0 1 0 4 0 2 2 0 0 0-4 0zm12-14a2 2 0 1 0 4 0 2 2 0 0 0-4 0zM6 17V9a3 3 0 0 1 3-3h7"/></svg>
+          <span>Custom Route</span>
         </button>
         <div id="auth-area"></div>
       </div>
@@ -198,19 +198,29 @@
           <h1 class="font-serif text-3xl font-semibold">Explore NYC Dining</h1>
           <p class="text-xs text-muted mt-1">Browse curated restaurants, coffee roasters, and neighborhood bakeries.</p>
         </div>
-        <input id="explore-search" type="text" oninput="loadExplore()" placeholder="Search sushi, coffee, bakery..."
+        <input id="explore-search" type="text" oninput="resetAndLoadExplore()" placeholder="Search sushi, coffee, bakery..."
           class="w-full sm:w-64 rounded-md border border-sand bg-paper px-3.5 py-2 text-xs focus:outline-none focus:border-sage" />
       </div>
 
-      <div class="flex items-center gap-2 overflow-x-auto whitespace-nowrap text-xs font-medium">
-        <button onclick="setExploreArea('all')" id="exp-all" class="exp-btn px-3.5 py-1.5 rounded-md bg-sage text-cream">All NYC</button>
-        <button onclick="setExploreArea('midtown')" id="exp-midtown" class="exp-btn px-3.5 py-1.5 rounded-md border border-sand bg-paper text-espresso/80">Midtown</button>
-        <button onclick="setExploreArea('soho')" id="exp-soho" class="exp-btn px-3.5 py-1.5 rounded-md border border-sand bg-paper text-espresso/80">SoHo &amp; Lower</button>
-        <button onclick="setExploreArea('brooklyn')" id="exp-brooklyn" class="exp-btn px-3.5 py-1.5 rounded-md border border-sand bg-paper text-espresso/80">Brooklyn</button>
-        <button onclick="setExploreArea('upper')" id="exp-upper" class="exp-btn px-3.5 py-1.5 rounded-md border border-sand bg-paper text-espresso/80">Upper Manhattan</button>
+      <div class="flex items-center justify-between gap-3 flex-wrap">
+        <div class="flex items-center gap-2 overflow-x-auto whitespace-nowrap text-xs font-medium">
+          <button onclick="setExploreArea('all')" id="exp-all" class="exp-btn px-3.5 py-1.5 rounded-md bg-sage text-cream">All NYC</button>
+          <button onclick="setExploreArea('midtown')" id="exp-midtown" class="exp-btn px-3.5 py-1.5 rounded-md border border-sand bg-paper text-espresso/80">Midtown</button>
+          <button onclick="setExploreArea('soho')" id="exp-soho" class="exp-btn px-3.5 py-1.5 rounded-md border border-sand bg-paper text-espresso/80">SoHo &amp; Lower</button>
+          <button onclick="setExploreArea('upper')" id="exp-upper" class="exp-btn px-3.5 py-1.5 rounded-md border border-sand bg-paper text-espresso/80">Upper Manhattan</button>
+          <button onclick="setExploreArea('brooklyn')" id="exp-brooklyn" class="exp-btn px-3.5 py-1.5 rounded-md border border-sand bg-paper text-espresso/80">Brooklyn</button>
+          <button onclick="setExploreArea('queens')" id="exp-queens" class="exp-btn px-3.5 py-1.5 rounded-md border border-sand bg-paper text-espresso/80">Queens</button>
+          <button onclick="setExploreArea('bronx')" id="exp-bronx" class="exp-btn px-3.5 py-1.5 rounded-md border border-sand bg-paper text-espresso/80">Bronx</button>
+        </div>
+        <span id="explore-count" class="text-xs text-muted"></span>
       </div>
 
       <div id="explore-grid" class="grid grid-cols-1 md:grid-cols-2 gap-x-10 divide-y divide-sand"></div>
+      <div id="explore-more-wrap" class="hidden pt-2 flex justify-center">
+        <button onclick="loadMoreExplore()" class="px-4 py-2 rounded-md border border-sand bg-paper hover:border-sage text-xs font-medium text-espresso">
+          Load More Places
+        </button>
+      </div>
     </section>
 
     <section id="tab-saved" class="hidden space-y-5 w-full">
@@ -280,7 +290,7 @@
       <div id="auth-login-pane" class="space-y-3">
         <div id="persona-list" class="divide-y divide-sand max-h-48 overflow-y-auto"></div>
         <form onsubmit="submitLoginId(event)" class="pt-3 border-t border-sand flex gap-2">
-          <input id="login-id-input" type="text" placeholder="Enter NYC User ID (e.g. 708, 900)..." class="flex-1 rounded-lg border border-sand bg-cream px-3 py-2 text-xs focus:outline-none focus:border-sage" />
+          <input id="login-id-input" type="text" placeholder="Enter NYC User ID (e.g. 288, 280, 315)..." class="flex-1 rounded-lg border border-sand bg-cream px-3 py-2 text-xs focus:outline-none focus:border-sage" />
           <button type="submit" class="px-4 py-2 rounded-lg bg-terracotta text-cream text-xs font-medium">Sign In</button>
         </form>
       </div>
@@ -288,15 +298,17 @@
       <form id="auth-register-pane" onsubmit="submitRegister(event)" class="hidden space-y-3 text-xs">
         <div>
           <label class="block text-muted mb-1">Your Name</label>
-          <input id="reg-name" type="text" required placeholder="e.g. Tyara" class="w-full rounded-lg border border-sand bg-cream px-3 py-2 text-xs" />
+          <input id="reg-name" type="text" required placeholder="e.g. Michael" class="w-full rounded-lg border border-sand bg-cream px-3 py-2 text-xs" />
         </div>
         <div>
           <label class="block text-muted mb-1">Favorite NYC Area</label>
           <select id="reg-area" class="w-full rounded-lg border border-sand bg-cream px-3 py-2 text-xs">
             <option value="midtown">Midtown Manhattan</option>
             <option value="soho">SoHo &amp; Lower Manhattan</option>
-            <option value="brooklyn">Brooklyn</option>
             <option value="upper">Upper Manhattan</option>
+            <option value="brooklyn">Brooklyn</option>
+            <option value="queens">Queens</option>
+            <option value="bronx">Bronx</option>
           </select>
         </div>
         <button type="submit" class="w-full py-2.5 rounded-lg bg-sage text-cream font-medium">Create Account</button>
@@ -305,31 +317,63 @@
   </div>
 
   <div id="custom-modal" class="hidden fixed inset-0 z-50 bg-espresso/40 backdrop-blur-[2px] flex items-center justify-center p-4">
-    <div class="w-full max-w-md bg-paper border border-sand rounded-2xl p-6 space-y-4 shadow-xl">
-      <div class="flex items-start justify-between">
+    <div class="w-full max-w-lg bg-paper border border-sand rounded-2xl p-6 space-y-4 shadow-xl">
+      <div class="flex items-start justify-between gap-2">
         <div>
-          <h2 class="font-serif text-xl font-semibold">Try Your Own Route</h2>
-          <p class="text-xs text-muted mt-0.5">Tap recent stops to see curated spots nearby.</p>
+          <h2 class="font-serif text-xl font-semibold">Custom Route</h2>
+          <p class="text-xs text-muted mt-0.5">Build a sequence of stops in NYC to update your pin, check-in trail, and run the model.</p>
         </div>
         <button onclick="closeModal('custom-modal')" class="text-xs text-muted hover:text-espresso">Close</button>
       </div>
-      <select id="custom-area" class="w-full rounded-lg border border-sand bg-cream px-3 py-2 text-xs">
-        <option value="midtown">Midtown Manhattan</option>
-        <option value="soho">SoHo &amp; Lower Manhattan</option>
-        <option value="brooklyn">Brooklyn</option>
-        <option value="upper">Upper Manhattan</option>
-      </select>
-      <div id="custom-stops-box" class="min-h-[40px] p-2.5 rounded-lg bg-cream border border-sand flex flex-wrap gap-1.5 text-xs"></div>
-      <div class="flex flex-wrap gap-1.5 text-xs">
-        <button onclick="addCustomStop('Subway')" class="px-2.5 py-1 rounded-md border border-sand bg-cream hover:border-sage">+ Subway</button>
-        <button onclick="addCustomStop('Office')" class="px-2.5 py-1 rounded-md border border-sand bg-cream hover:border-sage">+ Office</button>
-        <button onclick="addCustomStop('Coffee Shop')" class="px-2.5 py-1 rounded-md border border-sand bg-cream hover:border-sage">+ Coffee Shop</button>
-        <button onclick="addCustomStop('Park')" class="px-2.5 py-1 rounded-md border border-sand bg-cream hover:border-sage">+ Park</button>
-        <button onclick="addCustomStop('Art Gallery')" class="px-2.5 py-1 rounded-md border border-sand bg-cream hover:border-sage">+ Art Gallery</button>
+
+      <div class="space-y-1 text-xs">
+        <label class="block text-muted">1. Select NYC Area</label>
+        <select id="custom-area" onchange="searchRoutePois()" class="w-full rounded-lg border border-sand bg-cream px-3 py-2 text-xs">
+          <option value="midtown">Midtown Manhattan</option>
+          <option value="soho">SoHo &amp; Lower Manhattan</option>
+          <option value="upper">Upper Manhattan</option>
+          <option value="brooklyn">Brooklyn</option>
+          <option value="queens">Queens</option>
+          <option value="bronx">Bronx</option>
+        </select>
       </div>
-      <div class="flex justify-end gap-2 text-xs">
-        <button onclick="customStops=[]; renderCustomStops();" class="px-3 py-2 text-muted">Reset</button>
-        <button onclick="submitCustomRoute()" class="px-4 py-2 rounded-lg bg-sage text-cream font-medium">Show 5 Spots</button>
+
+      <div class="space-y-1.5 text-xs">
+        <div class="flex items-center justify-between">
+          <label class="text-muted">2. Route Sequence (up to 6 stops)</label>
+          <button onclick="customStops=[]; renderCustomStops();" class="text-[11px] text-terracotta hover:underline">Clear All</button>
+        </div>
+        <div id="custom-stops-box" class="min-h-[44px] p-2.5 rounded-lg bg-cream border border-sand flex flex-wrap items-center gap-1.5 text-xs"></div>
+      </div>
+
+      <div class="space-y-1.5 text-xs">
+        <label class="block text-muted">Quick Add Stop Category</label>
+        <div class="flex flex-wrap gap-1.5">
+          <button onclick="addCustomStop('Train Station')" class="px-2.5 py-1 rounded-md border border-sand bg-cream hover:border-sage">+ Train Station</button>
+          <button onclick="addCustomStop('Subway')" class="px-2.5 py-1 rounded-md border border-sand bg-cream hover:border-sage">+ Subway</button>
+          <button onclick="addCustomStop('Office')" class="px-2.5 py-1 rounded-md border border-sand bg-cream hover:border-sage">+ Office</button>
+          <button onclick="addCustomStop('Campus')" class="px-2.5 py-1 rounded-md border border-sand bg-cream hover:border-sage">+ Campus</button>
+          <button onclick="addCustomStop('Park')" class="px-2.5 py-1 rounded-md border border-sand bg-cream hover:border-sage">+ Park</button>
+          <button onclick="addCustomStop('Gym / Fitness Center')" class="px-2.5 py-1 rounded-md border border-sand bg-cream hover:border-sage">+ Gym</button>
+          <button onclick="addCustomStop('Hotel')" class="px-2.5 py-1 rounded-md border border-sand bg-cream hover:border-sage">+ Hotel</button>
+          <button onclick="addCustomStop('Coffee Shop')" class="px-2.5 py-1 rounded-md border border-sand bg-cream hover:border-sage">+ Coffee Shop</button>
+          <button onclick="addCustomStop('Bakery')" class="px-2.5 py-1 rounded-md border border-sand bg-cream hover:border-sage">+ Bakery</button>
+          <button onclick="addCustomStop('Deli / Bodega')" class="px-2.5 py-1 rounded-md border border-sand bg-cream hover:border-sage">+ Deli</button>
+        </div>
+      </div>
+
+      <div class="space-y-1.5 text-xs">
+        <label class="block text-muted">Or Search Specific NYC Place / #POI_id</label>
+        <input id="custom-poi-search" type="text" oninput="searchRoutePois()" placeholder="Type Airport, Bank, Sushi, or #2375..."
+          class="w-full rounded-lg border border-sand bg-cream px-3 py-2 text-xs focus:outline-none focus:border-sage" />
+        <div id="custom-poi-results" class="max-h-28 overflow-y-auto divide-y divide-sand border border-sand rounded-lg bg-cream/60"></div>
+      </div>
+
+      <div class="flex items-center justify-between gap-2 pt-1 text-xs">
+        <span id="custom-save-note" class="text-[11px] text-muted"></span>
+        <button onclick="submitCustomRoute()" class="px-4 py-2.5 rounded-lg bg-sage text-cream font-medium hover:opacity-90 shrink-0">
+          Check-in Route &amp; Run Model
+        </button>
       </div>
     </div>
   </div>
@@ -365,14 +409,14 @@
       if (c.includes('coffee') || c.includes('cafe') || c.includes('tea')) return FOOD_PHOTOS.coffee;
       if (c.includes('bakery') || c.includes('donut') || c.includes('bagel')) return FOOD_PHOTOS.bakery;
       if (c.includes('sushi') || c.includes('japanese')) return FOOD_PHOTOS.sushi;
-      if (c.includes('burger') || c.includes('american') || c.includes('bbq') || c.includes('steak')) return FOOD_PHOTOS.burger;
-      if (c.includes('diner') || c.includes('breakfast')) return FOOD_PHOTOS.diner;
-      if (c.includes('italian') || c.includes('french')) return FOOD_PHOTOS.italian;
+      if (c.includes('burger') || c.includes('american') || c.includes('bbq') || c.includes('steak') || c.includes('fried chicken') || c.includes('wings') || c.includes('hot dog')) return FOOD_PHOTOS.burger;
+      if (c.includes('diner') || c.includes('breakfast') || c.includes('southern')) return FOOD_PHOTOS.diner;
+      if (c.includes('italian') || c.includes('french') || c.includes('spanish') || c.includes('european') || c.includes('german')) return FOOD_PHOTOS.italian;
       if (c.includes('pizza')) return FOOD_PHOTOS.pizza;
-      if (c.includes('mexican') || c.includes('taco') || c.includes('burrito')) return FOOD_PHOTOS.mexican;
-      if (c.includes('ramen') || c.includes('noodle') || c.includes('chinese') || c.includes('thai')) return FOOD_PHOTOS.ramen;
-      if (c.includes('salad') || c.includes('deli') || c.includes('sandwich')) return FOOD_PHOTOS.salad;
-      if (c.includes('dessert') || c.includes('ice cream') || c.includes('cupcake')) return FOOD_PHOTOS.dessert;
+      if (c.includes('mexican') || c.includes('taco') || c.includes('burrito') || c.includes('latin') || c.includes('cuban') || c.includes('brazilian') || c.includes('caribbean')) return FOOD_PHOTOS.mexican;
+      if (c.includes('ramen') || c.includes('noodle') || c.includes('chinese') || c.includes('thai') || c.includes('korean') || c.includes('vietnamese') || c.includes('indian') || c.includes('asian') || c.includes('soup')) return FOOD_PHOTOS.ramen;
+      if (c.includes('salad') || c.includes('deli') || c.includes('sandwich') || c.includes('falafel')) return FOOD_PHOTOS.salad;
+      if (c.includes('dessert') || c.includes('ice cream') || c.includes('cupcake') || c.includes('candy')) return FOOD_PHOTOS.dessert;
       return FOOD_PHOTOS.default;
     }
 
@@ -380,17 +424,27 @@
       tab: 'for-you',
       mood: 'all',
       exploreArea: 'all',
+      exploreLimit: 24,
+      exploreTotal: 0,
       feed: null,
       wishlist: [],
       selectedPoiId: null,
       pinnedLoc: null,
       auth: JSON.parse(localStorage.getItem('cravenext_auth') || 'null'),
     };
-    let customStops = ['Subway', 'Office', 'Coffee Shop'];
+    let customStops = ['Train Station', 'Office', 'Park'];
+    let lastCustomPayload = null;
     let map = null, mapLayer = null, markersById = {};
 
     function activeUserId() {
-      return state.auth?.user_id || state.feed?.user_id || '708';
+      return state.auth?.user_id || null;
+    }
+
+    function greetingByHour() {
+      const h = new Date().getHours();
+      if (h >= 5 && h < 11) return 'Good morning';
+      if (h >= 11 && h < 18) return 'Good afternoon';
+      return 'Good evening';
     }
 
     function showToast(msg) {
@@ -415,9 +469,33 @@
       }).addTo(map);
       mapLayer = L.layerGroup().addTo(map);
 
-      map.on('click', (e) => {
+      map.on('click', async (e) => {
         state.pinnedLoc = { lat: e.latlng.lat, lon: e.latlng.lng };
-        loadFeed(activeUserId(), 'Updating spots near your new pin...');
+        if (activeUserId()) {
+          loadFeed(activeUserId(), 'Updating spots near your new pin...');
+        } else if (lastCustomPayload) {
+          showActionLoader('Updating spots near your new pin...');
+          try {
+            const res = await fetch('/api/recommend/custom', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                ...lastCustomPayload,
+                mood: state.mood,
+                hour: new Date().getHours(),
+                lat: state.pinnedLoc.lat,
+                lon: state.pinnedLoc.lon,
+              }),
+            });
+            state.feed = await res.json();
+            state.selectedPoiId = null;
+            renderForYou();
+          } finally {
+            hideActionLoader();
+          }
+        } else {
+          renderMap();
+        }
       });
     }
 
@@ -432,16 +510,34 @@
     }
 
     function renderMap() {
-      if (!map || !state.feed) return;
+      if (!map) return;
       mapLayer.clearLayers();
       markersById = {};
-      const { center, history, spots } = state.feed;
+      const defaultCenter = state.pinnedLoc || { lat: 40.7549, lon: -73.9840 };
+      const center = state.feed ? state.feed.center : defaultCenter;
+      const history = state.feed ? state.feed.history : [];
+      const spots = state.feed ? state.feed.spots : [];
+      const areaLabel = state.feed ? state.feed.area : 'Midtown Manhattan';
       const bounds = [];
 
-      const trailPts = (history || []).filter(h => h.lat && h.lon).map(h => [h.lat, h.lon]);
+      const validTrail = (history || []).filter(h => h.lat && h.lon);
+      const trailPts = validTrail.map(h => [h.lat, h.lon]);
       if (trailPts.length > 1) {
-        L.polyline(trailPts, { color: '#D94E28', weight: 2, dashArray: '4,5', opacity: 0.65 }).addTo(mapLayer);
+        L.polyline(trailPts, { color: '#4D6B53', weight: 2.2, dashArray: '5,5', opacity: 0.7 }).addTo(mapLayer);
       }
+      validTrail.slice(0, -1).forEach((h, idx) => {
+        const letter = String.fromCharCode(65 + idx);
+        const stepIcon = L.divIcon({
+          className: '',
+          html: `<div style="width:20px;height:20px;border-radius:999px;background:#1C1917;color:#FAF7F2;border:2px solid #FAF7F2;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:10px;box-shadow:0 2px 5px rgba(0,0,0,0.22);">${letter}</div>`,
+          iconSize: [20, 20],
+          iconAnchor: [10, 10],
+        });
+        L.marker([h.lat, h.lon], { icon: stepIcon })
+          .bindPopup(`<strong>Stop ${letter}: ${h.name || h.category}</strong><br/><span style="font-size:11px;color:#6E655E;">${h.category}</span>`)
+          .addTo(mapLayer);
+        bounds.push([h.lat, h.lon]);
+      });
 
       const userIcon = L.divIcon({
         className: '',
@@ -457,7 +553,7 @@
         iconAnchor: [38, 36],
       });
       L.marker([center.lat, center.lon], { icon: userIcon, zIndexOffset: 1000 })
-        .bindPopup(`<strong>You are here</strong><br/><span style="font-size:11px;color:#6E655E;">${state.feed.area}</span>`)
+        .bindPopup(`<strong>You are here</strong><br/><span style="font-size:11px;color:#6E655E;">${areaLabel}</span>`)
         .addTo(mapLayer);
       document.getElementById('user-coords').textContent = `${center.lat.toFixed(4)}, ${center.lon.toFixed(4)}`;
       bounds.push([center.lat, center.lon]);
@@ -473,11 +569,13 @@
       });
 
       if (bounds.length > 1) map.fitBounds(bounds, { padding: [36, 36], maxZoom: 15 });
+      else map.setView([center.lat, center.lon], 14);
     }
 
     function centerOnUser() {
-      if (!map || !state.feed) return;
-      map.flyTo([state.feed.center.lat, state.feed.center.lon], 15, { duration: 0.6 });
+      if (!map) return;
+      const c = state.feed ? state.feed.center : (state.pinnedLoc || { lat: 40.7549, lon: -73.9840 });
+      map.flyTo([c.lat, c.lon], 15, { duration: 0.6 });
     }
 
     function showActionLoader(msg = 'Finding the best spots...') {
@@ -498,12 +596,25 @@
     }
 
     async function loadFeed(uid, loadingMsg = null) {
+      if (!uid) {
+        state.feed = null;
+        state.wishlist = [];
+        document.getElementById('nav-saved-count').textContent = '0';
+        document.getElementById('mnav-saved-count').textContent = '0';
+        renderHeader();
+        renderForYou();
+        return;
+      }
       if (loadingMsg) showActionLoader(loadingMsg);
       try {
         const hour = new Date().getHours();
         let url = `/api/users/${encodeURIComponent(uid)}/feed?mood=${encodeURIComponent(state.mood)}&hour=${hour}`;
         if (state.pinnedLoc) url += `&lat=${state.pinnedLoc.lat}&lon=${state.pinnedLoc.lon}`;
         const res = await fetch(url);
+        if (!res.ok) {
+          logout();
+          return;
+        }
         state.feed = await res.json();
         state.selectedPoiId = null;
         await loadWishlist(state.feed.user_id);
@@ -553,12 +664,33 @@
     }
 
     function renderForYou() {
-      if (!state.feed) return;
       const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      const salutation = state.feed.greeting.split(',')[0] || 'Good afternoon';
-      const displayName = state.auth ? state.auth.name : (state.feed.user_id === '708' ? 'Guest' : state.feed.display_name);
+      if ((!state.auth && !lastCustomPayload) || !state.feed) {
+        document.getElementById('hero-greeting').textContent = `${greetingByHour()}, Guest`;
+        document.getElementById('area-sub').textContent = 'Personalized dining picks across New York City';
+        document.getElementById('time-badge').textContent = `· ${nowStr}`;
+        document.getElementById('for-you-list').innerHTML = `
+          <div class="py-5">
+            <div class="rounded-xl border border-dashed border-sand bg-paper/60 py-14 px-6 text-center space-y-1.5">
+              <svg class="w-6 h-6 mx-auto text-muted/60 mb-1" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a2 2 0 0 1-2.828 0l-4.243-4.243a8 8 0 1 1 11.314 0z"/>
+                <circle cx="12" cy="11" r="3"/>
+              </svg>
+              <p class="text-sm font-medium text-espresso/85">No recommendations to display</p>
+              <p class="text-xs text-muted max-w-xs mx-auto leading-relaxed">
+                Sign in or enter a Custom Route to load your personalized dining picks here.
+              </p>
+            </div>
+          </div>
+        `;
+        initMap();
+        setTimeout(() => { map.invalidateSize(); renderMap(); }, 60);
+        return;
+      }
+      const salutation = state.feed.greeting.split(',')[0] || greetingByHour();
+      const displayName = state.auth ? state.auth.name : state.feed.display_name;
       document.getElementById('hero-greeting').textContent = `${salutation}, ${displayName}`;
-      document.getElementById('area-sub').textContent = `Curated walking route based on your preferences · ${state.feed.area}`;
+      document.getElementById('area-sub').textContent = `Personalized picks near ${state.feed.area}`;
       document.getElementById('time-badge').textContent = `· ${nowStr}`;
       renderForYouList();
       initMap();
@@ -609,7 +741,12 @@
       });
     }
 
-    function setMood(m) {
+    async function setMood(m) {
+      if (!activeUserId() && !lastCustomPayload) {
+        showToast('Please sign in or enter a Custom Route first, or use Explore.');
+        openLoginModal();
+        return;
+      }
       state.mood = m;
       document.querySelectorAll('.mood-btn').forEach(b => {
         const on = b.id === 'mood-' + m;
@@ -617,28 +754,32 @@
           ? 'mood-btn px-3.5 py-1.5 rounded-md bg-sage text-cream'
           : 'mood-btn px-3.5 py-1.5 rounded-md border border-sand bg-paper text-espresso/80 hover:border-sage/50';
       });
+      if (!activeUserId() && lastCustomPayload) {
+        showActionLoader('Filtering spots for your custom route...');
+        try {
+          const extraLoc = state.pinnedLoc ? { lat: state.pinnedLoc.lat, lon: state.pinnedLoc.lon } : {};
+          const res = await fetch('/api/recommend/custom', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ...lastCustomPayload, ...extraLoc, mood: m, hour: new Date().getHours() }),
+          });
+          state.feed = await res.json();
+          state.selectedPoiId = null;
+          renderForYou();
+        } finally {
+          hideActionLoader();
+        }
+        return;
+      }
       loadFeed(activeUserId(), 'Curating matching spots...');
     }
 
-    function useMyGps() {
-      if (!navigator.geolocation) { showToast('Geolocation is not supported by your browser.'); return; }
-      navigator.geolocation.getCurrentPosition(
-        async (pos) => {
-          const res = await fetch(`/api/gps-check?lat=${pos.coords.latitude}&lon=${pos.coords.longitude}`);
-          const data = await res.json();
-          state.pinnedLoc = { lat: data.lat, lon: data.lon };
-          showToast(data.message);
-          loadFeed(activeUserId());
-        },
-        () => {
-          state.pinnedLoc = { lat: 40.7549, lon: -73.9840 };
-          showToast('Location permission denied — using Midtown Manhattan demo pin.');
-          loadFeed(activeUserId());
-        }
-      );
-    }
-
     async function toggleSaveSpot(poiId) {
+      if (!activeUserId()) {
+        showToast('Please sign in first to save places to your wishlist.');
+        openLoginModal();
+        return;
+      }
       const spot = state.feed?.spots.find(s => s.poi_id === poiId) || state.wishlist.find(w => w.poi_id === poiId) || state._exploreMap?.[poiId];
       if (!spot) return;
       const res = await fetch('/api/wishlist/toggle', {
@@ -675,14 +816,22 @@
       document.getElementById('sm-hours').textContent = spot.hours || 'Open now';
       document.getElementById('sm-gmaps').href = `https://www.google.com/maps/search/?api=1&query=${spot.lat},${spot.lon}`;
       document.getElementById('sm-checkin').onclick = async () => {
+        if (!activeUserId()) {
+          closeModal('spot-modal');
+          showToast('Please sign in first to record a check-in.');
+          openLoginModal();
+          return;
+        }
+        closeModal('spot-modal');
+        state.pinnedLoc = null;
+        showActionLoader('Recording check-in & running model for your next spots...');
         await fetch('/api/checkin', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ user_id: activeUserId(), poi_id: spot.poi_id }),
         });
-        closeModal('spot-modal');
-        showToast(`Checked in at ${spot.name}! Your For You picks are updated.`);
-        loadFeed(activeUserId());
+        await loadFeed(activeUserId(), 'Running model for your next spots...');
+        showToast(`Checked in at ${spot.name}! Pin moved & recommendations updated.`);
       };
       const saveBtn = document.getElementById('sm-save');
       saveBtn.textContent = isSaved ? 'Remove from Saved' : 'Save to Wishlist';
@@ -707,6 +856,7 @@
 
     function setExploreArea(area) {
       state.exploreArea = area;
+      state.exploreLimit = 24;
       document.querySelectorAll('.exp-btn').forEach(b => {
         const on = b.id === 'exp-' + area;
         b.className = on ? 'exp-btn px-3.5 py-1.5 rounded-md bg-sage text-cream' : 'exp-btn px-3.5 py-1.5 rounded-md border border-sand bg-paper text-espresso/80';
@@ -714,13 +864,26 @@
       loadExplore();
     }
 
+    function resetAndLoadExplore() {
+      state.exploreLimit = 24;
+      loadExplore();
+    }
+
+    function loadMoreExplore() {
+      state.exploreLimit += 24;
+      loadExplore();
+    }
+
     async function loadExplore() {
       const q = document.getElementById('explore-search').value || '';
-      const c = state.feed?.center || { lat: 40.7549, lon: -73.9840 };
-      const res = await fetch(`/api/explore?q=${encodeURIComponent(q)}&area=${state.exploreArea}&lat=${c.lat}&lon=${c.lon}`);
+      const c = state.feed?.center || state.pinnedLoc || { lat: 40.7549, lon: -73.9840 };
+      const res = await fetch(`/api/explore?q=${encodeURIComponent(q)}&area=${state.exploreArea}&lat=${c.lat}&lon=${c.lon}&limit=${state.exploreLimit}`);
       const data = await res.json();
+      state.exploreTotal = data.total ?? data.items.length;
       state._exploreMap = {};
       const savedIds = new Set(state.wishlist.map(w => w.poi_id));
+      document.getElementById('explore-count').textContent = `Showing ${data.items.length} of ${state.exploreTotal} places`;
+      document.getElementById('explore-more-wrap').classList.toggle('hidden', data.items.length >= state.exploreTotal);
       document.getElementById('explore-grid').innerHTML = data.items.map(s => {
         state._exploreMap[s.poi_id] = s;
         const isSaved = savedIds.has(s.poi_id);
@@ -728,9 +891,9 @@
           <div onclick="openSpotDetail(${s.poi_id})" class="cursor-pointer py-4 flex items-center justify-between gap-4 hover:bg-chip/40 px-2 -mx-2 rounded-lg transition-colors">
             <div class="min-w-0 space-y-1">
               <h3 class="font-serif text-lg font-semibold leading-snug">${s.name}</h3>
-              <div class="flex items-center gap-2 text-xs">
+              <div class="flex items-center gap-2 flex-wrap text-xs">
                 <span class="px-2 py-0.5 rounded bg-chip text-espresso/85 font-medium">${s.category}</span>
-                <span class="text-muted">${s.walk_mins} min walk</span>
+                <span class="text-muted">${s.walk_mins} min walk &middot; ${s.checkins} check-ins</span>
               </div>
             </div>
             <div class="flex items-center gap-3 shrink-0">
@@ -743,6 +906,10 @@
     }
 
     function renderSaved() {
+      if (!activeUserId()) {
+        document.getElementById('saved-grid').innerHTML = '<p class="text-xs text-muted py-4">Sign in to view and save your favorite NYC places.</p>';
+        return;
+      }
       document.getElementById('saved-grid').innerHTML = state.wishlist.length
         ? state.wishlist.map(w => `
           <div class="py-4 flex items-center justify-between gap-4">
@@ -763,6 +930,10 @@
     }
 
     async function loadActivity() {
+      if (!activeUserId()) {
+        document.getElementById('activity-list').innerHTML = '<p class="text-xs text-muted py-4">No check-in history for Guest. Sign in to view your NYC activity trail.</p>';
+        return;
+      }
       const res = await fetch(`/api/users/${encodeURIComponent(activeUserId())}/activity`);
       const data = await res.json();
       const items = (data.items || []).slice().reverse();
@@ -841,9 +1012,14 @@
 
     function logout() {
       state.auth = null;
+      state.feed = null;
+      state.wishlist = [];
       state.pinnedLoc = null;
+      lastCustomPayload = null;
       state.mood = 'all';
       localStorage.removeItem('cravenext_auth');
+      document.getElementById('nav-saved-count').textContent = '0';
+      document.getElementById('mnav-saved-count').textContent = '0';
       document.querySelectorAll('.mood-btn').forEach(b => {
         b.className = b.id === 'mood-all'
           ? 'mood-btn px-3.5 py-1.5 rounded-md bg-sage text-cream'
@@ -851,29 +1027,82 @@
       });
       renderHeader();
       switchTab('for-you');
-      loadFeed('708', 'Switching back to Guest...');
+      renderForYou();
     }
-    function openCustomModal() { renderCustomStops(); document.getElementById('custom-modal').classList.remove('hidden'); }
-    function addCustomStop(s) { if (customStops.length >= 5) customStops.shift(); customStops.push(s); renderCustomStops(); }
+
+    function openCustomModal() {
+      document.getElementById('custom-save-note').textContent = activeUserId()
+        ? `Signed in as ${state.auth.name}: stops will be saved to your Activity.`
+        : 'Guest simulation mode: sign in if you want to save stops to Activity.';
+      renderCustomStops();
+      searchRoutePois();
+      document.getElementById('custom-modal').classList.remove('hidden');
+    }
+
+    function addCustomStop(s) {
+      if (customStops.length >= 6) customStops.shift();
+      customStops.push(s);
+      renderCustomStops();
+    }
+
+    function removeCustomStop(idx) {
+      customStops.splice(idx, 1);
+      renderCustomStops();
+    }
+
     function renderCustomStops() {
       document.getElementById('custom-stops-box').innerHTML = customStops.length
-        ? customStops.map(s => `<span class="px-2.5 py-1 rounded-md bg-paper border border-sand">${s}</span>`).join(' &rarr; ')
-        : '<span class="text-muted">Tap stops below...</span>';
+        ? customStops.map((s, i) => {
+            const letter = String.fromCharCode(65 + i);
+            return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-paper border border-sand font-medium">
+              <span class="text-sage font-bold">${letter}.</span> ${s}
+              <button onclick="removeCustomStop(${i})" class="text-muted hover:text-terracotta pl-0.5">&times;</button>
+            </span>`;
+          }).join('<span class="text-muted">&rarr;</span>')
+        : '<span class="text-muted">Click quick stops or search a NYC place below...</span>';
     }
+
+    async function searchRoutePois() {
+      const q = document.getElementById('custom-poi-search')?.value || '';
+      const area = document.getElementById('custom-area')?.value || 'midtown';
+      const res = await fetch(`/api/pois/search?q=${encodeURIComponent(q)}&area=${encodeURIComponent(area)}&limit=8`);
+      const data = await res.json();
+      const box = document.getElementById('custom-poi-results');
+      if (!box) return;
+      box.innerHTML = (data.items || []).map(p => `
+        <button type="button" onclick="addCustomStop('${p.category.replace(/'/g, "\\'")} #${p.poi_id}')"
+          class="w-full text-left px-3 py-1.5 hover:bg-chip/60 flex items-center justify-between gap-2 text-[11px]">
+          <span class="truncate font-medium text-espresso">${p.label}</span>
+          <span class="text-sage shrink-0">+ Add</span>
+        </button>
+      `).join('') || '<div class="px-3 py-2 text-[11px] text-muted">No matching places in this area.</div>';
+    }
+
     async function submitCustomRoute() {
+      if (!customStops.length) {
+        showToast('Please add at least 1 stop to your route.');
+        return;
+      }
       const area = document.getElementById('custom-area').value;
+      const uid = activeUserId();
       closeModal('custom-modal');
       switchTab('for-you');
-      showActionLoader('Finding personalized spots for your route...');
+      state.pinnedLoc = null;
+      showActionLoader('Checking in route stops & running model for next picks...');
       try {
+        const payload = { stops: [...customStops], area, mood: state.mood, user_id: uid, hour: new Date().getHours() };
         const res = await fetch('/api/recommend/custom', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ stops: customStops, area, mood: state.mood }),
+          body: JSON.stringify(payload),
         });
         state.feed = await res.json();
         state.selectedPoiId = null;
+        lastCustomPayload = uid ? null : { stops: [...customStops], area };
         renderForYou();
+        showToast(uid
+          ? `Recorded ${customStops.length} route check-ins & updated recommendations!`
+          : `Simulated route (${customStops.length} stops) & generated recommendations!`);
       } finally {
         hideActionLoader();
       }
@@ -897,16 +1126,15 @@
     }
 
     async function confirmDeleteAccount() {
+      if (!activeUserId()) return;
       await fetch('/api/account/delete', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ user_id: activeUserId() }),
       });
-      logout();
-      state.wishlist = [];
       closeModal('legal-modal');
+      logout();
       showToast('Your saved account data and wishlist have been deleted.');
-      loadFeed('708');
     }
 
     renderHeader();

@@ -7,8 +7,8 @@ Penjelasan lengkap mengenai alur pelatihan model di Kaggle, rumus perhitungan sk
 ## Fitur Utama
 
 - **Rekomendasi Personal (`For You`):** Menampilkan Top-5 rekomendasi tempat F&B dari hasil fine-tuning model `Qwen2.5-0.5B-Instruct + LoRA` dengan penyesuaian waktu (*pagi, siang, sore, malam*) serta filter kategori (*Coffee & Bakery*, *Full Meal*, dan *Nearest*).
-- **Peta Interaktif NYC:** Menggunakan Leaflet & OpenStreetMap untuk melihat lokasi rekomendasi, estimasi waktu jalan kaki, simulasi pindah titik lokasi di peta, dan pengecekan koordinat GPS.
-- **Explore, Wishlist & Check-in:** Pencarian 565 lokasi F&B berdasarkan kata kunci atau kawasan di NYC, fitur simpan tempat favorit (*Saved*), serta pencatatan riwayat kunjungan (*Activity*).
+- **Peta Interaktif NYC:** Menggunakan Leaflet & OpenStreetMap untuk melihat lokasi rekomendasi, estimasi waktu jalan kaki, dan simulasi pindah titik lokasi secara langsung di peta.
+- **Explore, Custom Route, Wishlist & Check-in:** Mendukung input rute perjalanan kustom yang otomatis dicatat sebagai jejak check-in untuk diprediksi tujuan makan berikutnya oleh model LoRA, dilengkapi pencarian 565 lokasi F&B di seluruh wilayah NYC.
 
 ## Hasil Evaluasi Model
 
@@ -27,10 +27,11 @@ Evaluasi dilakukan menggunakan pembagian data kronologis (`80% Train / 20% Test`
 ├── backend/
 │   ├── static/index.html        # Antarmuka web (Tailwind CSS + Leaflet)
 │   ├── main.py                  # Server FastAPI & endpoint API
-│   ├── poi_service.py           # Pengolahan katalog POI, skor jarak, & filter
-│   ├── live_llm.py              # Modul opsional inferensi live Qwen2.5 + LoRA
+│   ├── poi_service.py           # Pengolahan katalog POI, rute, skor jarak, & filter
+│   ├── live_llm.py              # Modul inferensi live Qwen2.5-0.5B + LoRA
 │   └── requirements.txt
 ├── model/
+│   ├── notebook_model.ipynb     # Notebook eksperimen & pelatihan model di Kaggle
 │   ├── nyc_fnb_train.csv        # Data trajectory train (80%)
 │   ├── nyc_fnb_test.csv         # Data trajectory test (20%)
 │   └── out/
@@ -62,4 +63,4 @@ Evaluasi dilakukan menggunakan pembagian data kronologis (`80% Train / 20% Test`
    ```
    Lalu buka `http://127.0.0.1:8000` di browser (atau jalankan langsung `.\start-app.ps1` dari folder utama).
 
-> **Catatan (Opsional):** Jika ingin mengaktifkan inferensi model LoRA secara langsung (*live*), install `torch`, `transformers`, dan `peft` (lihat `backend/requirements.txt`), lalu jalankan dengan environment variable `ENABLE_LIVE_LLM=1`.
+> **Catatan (Inferensi Live LoRA):** Apabila `torch`, `transformers`, dan `peft` terpasang di environment (lihat `backend/requirements.txt`), sistem otomatis mengaktifkan inferensi langsung model `Qwen2.5-0.5B-Instruct + LoRA` setiap kali pengguna melakukan *Check-in* atau memasukkan *Custom Route*. Jika belum terpasang, sistem otomatis menggunakan perhitungan skor *geo-temporal* cepat.
