@@ -562,7 +562,7 @@
 
       const userIcon = L.divIcon({
         className: '',
-        html: `<div style="display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-92%);">
+        html: `<div style="display:flex;flex-direction:column;align-items:center;">
           <svg width="32" height="36" viewBox="0 0 64 64" fill="none" style="filter:drop-shadow(0 3px 6px rgba(28,25,23,0.28));">
             <path d="M32 4C18.7 4 8 14.7 8 28C8 44.5 32 60 32 60C32 60 56 44.5 56 28C56 14.7 45.3 4 32 4Z" fill="#4D6B53"/>
             <circle cx="32" cy="27" r="11" fill="#FAF7F2"/>
@@ -570,8 +570,8 @@
           </svg>
           <span style="margin-top:-2px;background:#4D6B53;color:#FAF7F2;font-size:10px;font-weight:600;padding:1px 7px;border-radius:999px;white-space:nowrap;box-shadow:0 2px 4px rgba(0,0,0,0.18);">You are here</span>
         </div>`,
-        iconSize: [76, 52],
-        iconAnchor: [38, 36],
+        iconSize: [76, 50],
+        iconAnchor: [38, 34],
       });
       L.marker([center.lat, center.lon], { icon: userIcon, zIndexOffset: 1000 })
         .bindPopup(`<strong>You are here</strong><br/><span style="font-size:11px;color:#6E655E;">${areaLabel}</span>`)
@@ -842,13 +842,15 @@
         }
         closeModal('spot-modal');
         state.pinnedLoc = null;
-        showActionLoader('Recording check-in & running model for your next spots...');
+        lastCustomPayload = null;
+        switchTab('for-you');
+        showActionLoader('Recording check-in & updating your next spots...');
         await fetch('/api/checkin', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ user_id: activeUserId(), poi_id: spot.poi_id }),
         });
-        await loadFeed(activeUserId(), 'Running model for your next spots...');
+        await loadFeed(activeUserId(), 'Updating your next spots...');
         showToast(`Checked in at ${spot.name}! Pin moved & recommendations updated.`);
       };
       const saveBtn = document.getElementById('sm-save');

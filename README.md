@@ -4,6 +4,14 @@ Aplikasi web sistem rekomendasi tempat makan dan minum (*Next Point-of-Interest 
 
 Penjelasan lengkap mengenai alur pelatihan model di Kaggle, rumus perhitungan skor, serta logika fitur web tersedia di [DOKUMENTASI_SISTEM_CRAVENEXT_NYC.md](./DOKUMENTASI_SISTEM_CRAVENEXT_NYC.md).
 
+## Tampilan Aplikasi
+
+**1. Rekomendasi Personal (`For You`) & Peta Interaktif NYC**
+![Halaman Rekomendasi For You CraveNext NYC](./assets/preview-foryou.png)
+
+**2. Eksplorasi Katalog Tempat Makan NYC (`Explore`)**
+![Halaman Explore CraveNext NYC](./assets/preview-explore.png)
+
 ## Fitur Utama
 
 - **Rekomendasi Personal (`For You`):** Menampilkan Top-5 rekomendasi tempat F&B dari hasil fine-tuning model `Qwen2.5-0.5B-Instruct + LoRA` dengan penyesuaian waktu (*pagi, siang, sore, malam*) serta filter kategori (*Coffee & Bakery*, *Full Meal*, dan *Nearest*).
@@ -24,6 +32,7 @@ Evaluasi dilakukan menggunakan pembagian data kronologis (`80% Train / 20% Test`
 ## Struktur Folder
 
 ```text
+├── assets/                      # Gambar tangkapan layar tampilan web
 ├── backend/
 │   ├── static/index.html        # Antarmuka web (Tailwind CSS + Leaflet)
 │   ├── main.py                  # Server FastAPI & endpoint API
