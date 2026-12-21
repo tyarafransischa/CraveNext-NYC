@@ -105,7 +105,7 @@ Aplikasi membedakan perilaku tampilan berdasarkan status sesi pengguna:
 
 1. **Mode `Guest` (Belum Login):**
    - Ketika pengguna pertama kali membuka web tanpa login, statusnya adalah **Guest**.
-   - Karena Guest tidak memiliki riwayat kunjungan, **area hasil pada tab `For You` tampil kosong** (meminta pengguna untuk *Sign In* atau memasukkan *Custom Route* terlebih dahulu), **tab `Activity` kosong**, dan **tab `Saved` kosong**.
+   - Guest belum memiliki riwayat, sehingga tab `For You` langsung menampilkan rekomendasi *cold start* dari posisi GPS (di luar NYC atau GPS ditolak: titik default Midtown). Tab `Activity` dan `Saved` tetap kosong.
    - Jika Guest menekan tombol *Save* atau *Check-in Here* dari halaman *Explore*, sistem akan meminta pengguna untuk login terlebih dahulu agar data tidak tercampur.
 
 2. **Login dengan User Dataset NYC (`POST /api/auth/login`):**
@@ -116,8 +116,8 @@ Aplikasi membedakan perilaku tampilan berdasarkan status sesi pengguna:
 3. **Buat Akun Baru / `New Account` (`POST /api/auth/register`):**
    - Pengguna baru mendaftar dengan memasukkan nama (contoh: `Michael`) dan memilih wilayah favorit di NYC (*Midtown, SoHo & Lower, Upper Manhattan, Brooklyn, Queens*, atau *Bronx*). Data akun disimpan ke `backend/data/users.json` dengan ID seperti `guest_101`.
    - **Konsep Rekomendasi Akun Baru (*Cold-Start* ke Dinamis):**
-     - Saat akun baru selesai dibuat, riwayat pada tab `Activity` masih kosong (0 check-in). Rekomendasi awal pada tab `For You` dihitung menggunakan mekanisme *cold-start* di sekitar titik pusat wilayah yang dipilih user berdasarkan kedekatan jarak, popularitas check-in, dan kesesuaian jam makan.
-     - Begitu pengguna menekan tombol **`Check-in Here`** pada salah satu tempat makan (atau memasukkan **`Custom Route`**), kunjungan tersebut disimpan ke `backend/data/checkins.json` dan muncul di tab `Activity`. Pin lokasi `You are here` otomatis berpindah ke titik kunjungan terakhir tersebut, dan sistem beralih menjalankan inferensi model **`Qwen2.5-0.5B-Instruct + LoRA` (`live_llm.py`)** berdasarkan jejak kunjungan baru pengguna.
+     - Selama belum ada isian (0 check-in), rekomendasi dihitung dengan skor *cold start* dari posisi GPS (di luar NYC atau GPS ditolak: titik pusat wilayah pilihan).
+     - Setiap **`Check-in Here`** atau titik **`Custom Route`** (boleh tempat non-makanan) dihitung sebagai isian dan pin pindah ke titik terakhir. Dengan 1-2 isian masih memakai skor *cold start*; mulai 3 isian sistem memakai model **`Qwen2.5-0.5B-Instruct + LoRA` (`live_llm.py`)**.
 
 ---
 
@@ -141,7 +141,7 @@ $$S = \max(0,\, 5.0 - d) + 0.45 \ln(1 + c) + b + a$$
      - $d$ = jarak Haversine dari posisi user ke lokasi POI (dalam satuan km)
      - $c$ = total frekuensi check-in historis POI pada dataset NYC
      - $b$ = bonus kesesuaian kategori terhadap jam saat ini ($2.0$ hingga $2.5$ jika cocok, $0$ jika tidak)
-     - $a$ = bonus afinitas kategori sebesar $1.2$ apabila kategori POI sama dengan salah satu dari 2 check-in terakhir user
+     - $a$ = bonus afinitas kategori sebesar $1.2$ apabila kategori POI sama dengan salah satu dari 2 check-in terakhir ($a = 0$ selama masih *cold start*, yaitu isian kurang dari 3)
 
 2. **Filter `Coffee & Bakery` (`mood = "cafe"`):**
    - Menyaring kandidat rekomendasi yang termasuk kategori kafe dan roti (*cafe, coffee, bakery, dessert, donut, bagel, ice cream, tea, cupcake, candy*).

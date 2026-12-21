@@ -116,10 +116,15 @@ def get_user_feed(
     lat: Optional[float] = None,
     lon: Optional[float] = None,
     hour: Optional[int] = None,
+    gps_lat: Optional[float] = None,
+    gps_lon: Optional[float] = None,
 ):
     custom_users = load_json_map(USERS_FILE)
-    if user_id in custom_users:
-        u = custom_users[user_id]
+    if user_id == "guest" or user_id in custom_users:
+        u = custom_users.get(user_id, {"name": "Guest"})
+        # Belum ada isian sama sekali: cold start dari posisi GPS (kalau pin tidak digeser).
+        if lat is None and lon is None and not store.get_user_activity(user_id):
+            lat, lon = gps_lat, gps_lon
         return store.recommend_custom(
             stops=[],
             area=u.get("preferred_area", "midtown"),

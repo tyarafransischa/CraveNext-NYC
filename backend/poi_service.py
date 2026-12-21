@@ -20,6 +20,9 @@ USERS_FILE = DATA_DIR / "users.json"
 WISHLIST_FILE = DATA_DIR / "wishlist.json"
 CHECKINS_FILE = DATA_DIR / "checkins.json"
 
+# Di bawah jumlah isian ini user (selain 189 user uji) masih dianggap cold start.
+MIN_ENTRIES = 3
+
 REC_PATTERN = re.compile(r"POI\s+(\d+)\s+\(([^)]+)\)")
 
 CATEGORY_META: Dict[str, Tuple[str, str]] = {
@@ -429,6 +432,10 @@ class NYCRecommenderStore:
                 "spots": spots,
             }
 
+        is_cold = user_id not in self.recs_by_user and len(history or stops) < MIN_ENTRIES
+        if is_cold:
+            use_llm = False
+
         last_poi_id = history[-1].get("poi_id") if history else None
         cache_sig = tuple(
             f"{h.get('poi_id', 0)}:{h.get('category', '')}" for h in history[-5:]
@@ -491,7 +498,7 @@ class NYCRecommenderStore:
             spots.sort(key=lambda s: (-(time_relevance_bonus(s["category"], hour) > 0), s["rank"]))
             spots = [{**s, "rank": i + 1} for i, s in enumerate(spots)]
         else:
-            last_cats = {s.lower() for s in effective_stops[-2:]}
+            last_cats = set() if is_cold else {s.lower() for s in effective_stops[-2:]}
             candidates = []
             for pid in self.fnb_ids:
                 if pid == last_poi_id:
@@ -732,6 +739,18 @@ class NYCRecommenderStore:
                     use_llm=True,
                 )
             return self.get_user_feed(user_id, mood=mood, client_hour=client_hour)
+
+        if len(resolved) < MIN_ENTRIES:
+            feed = self.recommend_custom(
+                stops=[r["category"] for r in resolved],
+                mood=mood,
+                display_name=display_name,
+                lat_override=resolved[-1]["lat"],
+                lon_override=resolved[-1]["lon"],
+                client_hour=client_hour,
+                use_llm=False,
+            )
+            return {**feed, "history": resolved}
 
         now = datetime.now()
         hour = client_hour if client_hour is not None else now.hour

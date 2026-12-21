@@ -435,6 +435,27 @@
     let customStops = ['Train Station', 'Office', 'Park'];
     let lastCustomPayload = null;
     let map = null, mapLayer = null, markersById = {};
+    let gpsLoc = null;
+
+    // Posisi GPS dipakai untuk cold start. Di luar NYC atau ditolak: pakai titik default wilayah.
+    function getGps() {
+      if (gpsLoc) return Promise.resolve(gpsLoc);
+      if (!navigator.geolocation) return Promise.resolve(null);
+      return new Promise(resolve => {
+        const fail = () => { showToast('GPS unavailable, using a default NYC location.'); resolve(null); };
+        const timer = setTimeout(fail, 8000);
+        navigator.geolocation.getCurrentPosition(pos => {
+          clearTimeout(timer);
+          const { latitude: lat, longitude: lon } = pos.coords;
+          if (lat >= 40.48 && lat <= 40.93 && lon >= -74.27 && lon <= -73.68) {
+            gpsLoc = { lat, lon };
+          } else {
+            showToast('You are outside NYC, using a default NYC location.');
+          }
+          resolve(gpsLoc);
+        }, () => { clearTimeout(timer); fail(); }, { timeout: 7000 });
+      });
+    }
 
     function activeUserId() {
       return state.auth?.user_id || null;
@@ -494,7 +515,7 @@
             hideActionLoader();
           }
         } else {
-          renderMap();
+          loadFeed(null, 'Updating spots near your new pin...');
         }
       });
     }
@@ -596,28 +617,30 @@
     }
 
     async function loadFeed(uid, loadingMsg = null) {
-      if (!uid) {
-        state.feed = null;
+      const isGuest = !uid;
+      if (isGuest) {
+        uid = 'guest';
         state.wishlist = [];
         document.getElementById('nav-saved-count').textContent = '0';
         document.getElementById('mnav-saved-count').textContent = '0';
-        renderHeader();
-        renderForYou();
-        return;
       }
       if (loadingMsg) showActionLoader(loadingMsg);
       try {
         const hour = new Date().getHours();
         let url = `/api/users/${encodeURIComponent(uid)}/feed?mood=${encodeURIComponent(state.mood)}&hour=${hour}`;
         if (state.pinnedLoc) url += `&lat=${state.pinnedLoc.lat}&lon=${state.pinnedLoc.lon}`;
+        if (uid === 'guest' || uid.startsWith('guest_')) {
+          const gps = await getGps();
+          if (gps) url += `&gps_lat=${gps.lat}&gps_lon=${gps.lon}`;
+        }
         const res = await fetch(url);
         if (!res.ok) {
-          logout();
+          if (!isGuest) logout();
           return;
         }
         state.feed = await res.json();
         state.selectedPoiId = null;
-        await loadWishlist(state.feed.user_id);
+        if (!isGuest) await loadWishlist(state.feed.user_id);
         renderHeader();
         renderForYou();
       } finally {
@@ -665,7 +688,7 @@
 
     function renderForYou() {
       const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      if ((!state.auth && !lastCustomPayload) || !state.feed) {
+      if (!state.feed) {
         document.getElementById('hero-greeting').textContent = `${greetingByHour()}, Guest`;
         document.getElementById('area-sub').textContent = 'Personalized dining picks across New York City';
         document.getElementById('time-badge').textContent = `· ${nowStr}`;
@@ -742,11 +765,6 @@
     }
 
     async function setMood(m) {
-      if (!activeUserId() && !lastCustomPayload) {
-        showToast('Please sign in or enter a Custom Route first, or use Explore.');
-        openLoginModal();
-        return;
-      }
       state.mood = m;
       document.querySelectorAll('.mood-btn').forEach(b => {
         const on = b.id === 'mood-' + m;
@@ -1027,7 +1045,7 @@
       });
       renderHeader();
       switchTab('for-you');
-      renderForYou();
+      loadFeed(null);
     }
 
     function openCustomModal() {
